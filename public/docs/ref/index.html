@@ -1440,7 +1440,7 @@ addEventListener("load", function() {
   ): <a href="#doc.Elt" class="ref">Elt</a>&lt;<a class="ref" href="https://www.typescriptlang.org/docs/handbook/utility-types.html#excludetype-union">Exclude</a>&lt;<a href="#doc.Elt.mk.T_2" class="ref">T</a>, <span class="literal">0</span> | <a href="#doc.Elt" class="ref">Elt</a>&lt;<a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any">any</a>&gt;&gt;&gt;
 </pre>
 <div class="doc indent2">
-<p data-x-en="Create an element, specifying the attributes as an object. Both the set of attributesand the array of children are optional. The literal number 0 is used to indicate a content hole in the array of children.">创建一个元素，将属性指定为对象。属性集和子元素数组均为可选。字面数字 0 用于表示子元素数组中的内容占位符。</p>
+<p data-x-en="Create an element, specifying the attributes as an object. Both the set of attributes and the array of children are optional. The literal number 0 is used to indicate a content hole in the array of children.">创建一个元素，将属性指定为一个对象。属性集和子元素数组均为可选。字面量数字 0 用于表示子元素数组中的内容占位符。</p>
 </div>
 <pre class="refcode">  <a href="#doc.Elt.hasContent" class="def" id="doc.Elt.hasContent">hasContent</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>
 </pre>
@@ -1792,12 +1792,17 @@ addEventListener("load", function() {
 <div class="doc indent2">
 <p data-x-en="Compose two change sets, where other starts from the document produced by this, into a single change set.">将两个变更集合并为一个变更集，其中 <code>other</code> 基于 <code>this</code> 生成的文档。</p>
 </div>
+<pre class="refcode">  <a href="#doc.ChangeSet.merge" class="def" id="doc.ChangeSet.merge">merge</a>(<a href="#doc.ChangeSet.merge.doc" class="def" id="doc.ChangeSet.merge.doc">doc</a>: <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>, <a href="#doc.ChangeSet.merge.other" class="def" id="doc.ChangeSet.merge.other">other</a>: <a href="#doc.ChangeSet" class="ref">ChangeSet</a>): <a href="#doc.ChangeSet" class="ref">ChangeSet</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="Merge this change set with another one starting from the same document (doc) by transforming the other over this one and composing them.">将此变更集与另一个从同一文档（<code>doc</code>）开始的变更集合并，方法是将另一个变更集转换到当前变更集上，然后将它们组合起来。</p>
+</div>
 <pre class="refcode">  <a href="#doc.ChangeSet.invert" class="def" id="doc.ChangeSet.invert">invert</a>(<a href="#doc.ChangeSet.invert.doc" class="def" id="doc.ChangeSet.invert.doc">doc</a>: <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>): <a href="#doc.ChangeSet" class="ref">ChangeSet</a>
 </pre>
 <div class="doc indent2">
 <p data-x-en="Compute the inverse of this change set. doc is the document that the change starts from. For a given change A, doc.apply(A).apply(A.invert(doc)) equals doc.">计算此变更集的逆操作。<code>doc</code> 是变更起始的文档。对于给定的变更 <code>A</code>，<code>doc.apply(A).apply(A.invert(doc))</code> 等于 <code>doc</code>。</p>
 </div>
-<pre class="refcode">  <a href="#doc.ChangeSet.correct" class="def" id="doc.ChangeSet.correct">correct</a>(<a href="#doc.ChangeSet.correct.doc" class="def" id="doc.ChangeSet.correct.doc">doc</a>: <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>, <a href="#doc.ChangeSet.correct.local" class="def" id="doc.ChangeSet.correct.local">local</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a> = false): <a href="#doc.ChangeSet" class="ref">ChangeSet</a>
+<pre class="refcode">  <a href="#doc.ChangeSet.correct" class="def" id="doc.ChangeSet.correct">correct</a>(<a href="#doc.ChangeSet.correct.doc" class="def" id="doc.ChangeSet.correct.doc">doc</a>: <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>): <a href="#doc.ChangeSet" class="ref">ChangeSet</a>
 </pre>
 <div class="doc indent2">
 <p data-x-en="Returns the change itself if it can be applied to this document and produce a valid new document, or a modified version of the change that is correct.">如果该变更可以应用于此文档并生成有效的新文档，则返回该变更本身；否则，返回该变更的修正版本。</p>
@@ -1838,112 +1843,14 @@ addEventListener("load", function() {
       <a href="#doc.ChangeSet.iterChanges.preserved.toA" class="def" id="doc.ChangeSet.iterChanges.preserved.toA">toA</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
       <a href="#doc.ChangeSet.iterChanges.preserved.fromB" class="def" id="doc.ChangeSet.iterChanges.preserved.fromB">fromB</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
       <a href="#doc.ChangeSet.iterChanges.preserved.toB" class="def" id="doc.ChangeSet.iterChanges.preserved.toB">toB</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
-      <a href="#doc.ChangeSet.iterChanges.preserved.modifications" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications">modifications</a>: <span class="keyword">readonly</span> ({
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.mark" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.mark">mark</a>: <a href="#doc.Mark" class="ref">Mark</a>,
+      <a href="#doc.ChangeSet.iterChanges.preserved.modifications" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications">modifications</a>: <span class="keyword">readonly</span> {
         <a href="#doc.ChangeSet.iterChanges.preserved.modifications.type" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.type">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.tag" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.tag">tag</a>: <span class="literal">0</span>,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other">other</a>: {} | {
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag">tag</a>: <span class="literal">1</span>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other">other</a>: {} | {} | {
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>&lt;<span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[]&gt;,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.plus" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.plus">plus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.minus" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.minus">minus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag">tag</a>: <span class="literal">2</span>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other">other</a>: {} | {} | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-          }): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-        } | {
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_2">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>&lt;<span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[]&gt;,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.plus" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.plus">plus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.minus" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.minus">minus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_2">tag</a>: <span class="literal">2</span>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_2">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_2">other</a>: {} | {
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_2">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_2">tag</a>: <span class="literal">1</span>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_2">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_2">other</a>: {} | {} | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_2">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_2">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_2">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-          } | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_2">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_2">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_2">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-        }): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
+        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.rem" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.rem">rem</a>: <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any">any</a>,
+        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.add" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.add">add</a>: <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any">any</a>,
+        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other">other</a>: {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
         <a href="#doc.ChangeSet.iterChanges.preserved.modifications.apply" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.apply">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.apply.marks" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.apply.marks">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
         <a href="#doc.ChangeSet.iterChanges.preserved.modifications.toString" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.toString">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-      } | {
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.type_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.type_2">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.tag_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.tag_2">tag</a>: <span class="literal">1</span>,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq_2">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other_2">other</a>: {
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.mark" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.mark">mark</a>: <a href="#doc.Mark" class="ref">Mark</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_3">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_3">tag</a>: <span class="literal">0</span>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_3">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_3">other</a>: {} | {} | {
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_3">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>&lt;<span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[]&gt;,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.plus_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.plus_2">plus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.minus_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.minus_2">minus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_3">tag</a>: <span class="literal">2</span>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_3">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_3">other</a>: {} | {} | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_3">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_3">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_3">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-          }): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_3">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_3">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_3">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-        } | {} | {
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_4">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>&lt;<span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[]&gt;,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.plus_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.plus_2">plus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.minus_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.minus_2">minus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_4">tag</a>: <span class="literal">2</span>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_4">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_4">other</a>: {
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.mark" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.mark">mark</a>: <a href="#doc.Mark" class="ref">Mark</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_4">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_4">tag</a>: <span class="literal">0</span>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_4">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_4">other</a>: {} | {} | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_4">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_4">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_4">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-          } | {} | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_4">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_4">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_4" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_4">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-        }): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.apply_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.apply_2">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.apply.marks_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.apply.marks_2">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.toString_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.toString_2">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-      } | {
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.type_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.type_3">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>&lt;<span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[]&gt;,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.plus" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.plus">plus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.minus" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.minus">minus</a>: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/functions.html#unknown">unknown</a>[],
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.tag_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.tag_3">tag</a>: <span class="literal">2</span>,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq_3">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other_3">other</a>: {
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.mark_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.mark_2">mark</a>: <a href="#doc.Mark" class="ref">Mark</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_5">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_5">tag</a>: <span class="literal">0</span>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_5">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_5">other</a>: {} | {
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_5">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_5">tag</a>: <span class="literal">1</span>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_5">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_5">other</a>: {} | {} | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_5">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_5">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_5">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-          } | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_5">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_5">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_5" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_5">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-        } | {
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.type_6">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.tag_6">tag</a>: <span class="literal">1</span>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq_6">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other_6">other</a>: {
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.mark_2" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.mark_2">mark</a>: <a href="#doc.Mark" class="ref">Mark</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.type_6">type</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.tag_6">tag</a>: <span class="literal">0</span>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq_6">eq</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.eq.other_6">other</a>: {} | {} | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply_6">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.apply.marks_6">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-            <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.eq.other.toString_6">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-          } | {} | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply_6">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.apply.marks_6">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-          <a href="#doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_6" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.eq.other.toString_6">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-        } | {}): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.apply_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.apply_3">apply</a>(<a href="#doc.ChangeSet.iterChanges.preserved.modifications.apply.marks_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.apply.marks_3">marks</a>: <a href="#doc.Mark.Set" class="ref">Mark.Set</a>): <a href="#doc.Mark.Set" class="ref">Mark.Set</a>,
-        <a href="#doc.ChangeSet.iterChanges.preserved.modifications.toString_3" class="def" id="doc.ChangeSet.iterChanges.preserved.modifications.toString_3">toString</a>(): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>
-      })[] | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
+      }[] | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
     ) =&gt; <span class="keyword">void</span>
   )
 </pre>
@@ -1992,7 +1899,7 @@ addEventListener("load", function() {
 <pre class="refcode">  <span class="keyword">static</span> <a href="#doc.ChangeSet.create" class="def" id="doc.ChangeSet.create">create</a>(<a href="#doc.ChangeSet.create.doc" class="def" id="doc.ChangeSet.create.doc">doc</a>: <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>, <a href="#doc.ChangeSet.create.spec" class="def" id="doc.ChangeSet.create.spec">spec</a>: <a href="#doc.ChangeSet.Spec" class="ref">ChangeSet.Spec</a>): <a href="#doc.ChangeSet" class="ref">ChangeSet</a>
 </pre>
 <div class="doc indent2">
-<p data-x-en="Create a change set. All positions in the given change description refer to positions in the starting document.">创建变更集。给定变更描述中的所有位置均指起始文档中的位置。</p>
+<p data-x-en="Create a change set from a description.">根据描述创建变更集。</p>
 </div>
 <pre class="refcode">  <span class="keyword">static</span> <a href="#doc.ChangeSet.empty_2" class="def" id="doc.ChangeSet.empty_2">empty</a>(<a href="#doc.ChangeSet.empty.length" class="def" id="doc.ChangeSet.empty.length">length</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>): <a href="#doc.ChangeSet" class="ref">ChangeSet</a>
 </pre>
@@ -2012,11 +1919,11 @@ addEventListener("load", function() {
 <pre class="refcode">}
 </pre>
 </section>
-<section class="typealias">
-<pre class="refcode"><span class="keyword">type</span> <a href="#doc.ChangeSet.Change" class="def heading" id="doc.ChangeSet.Change">ChangeSet.Change</a> = {
+<section class="interface">
+<pre class="refcode"><span class="keyword">interface</span> <a href="#doc.ChangeSet.Change" class="def heading" id="doc.ChangeSet.Change">ChangeSet.Change</a> {
 </pre>
 <div class="doc indent1">
-<p data-x-en="Representation of a single document change, as used in ChangeSet.Spec. Changes can either affect marks (when add or remove is present), or replace a part of the document (otherwise).">单个文档变更的表示，用于 <a href="#doc.ChangeSet.Spec"><code>ChangeSet.Spec</code></a>。变更可以影响标记（当存在 <code>add</code> 或 <code>remove</code> 时），或者替换文档的一部分（否则）。</p>
+<p data-x-en="Representation of a single document change, as passed to ChangeSet.create. Changes can either affect marks (when add or remove is present), or replace a part of the document (otherwise). When neither a mark nor insert is present, the given range is deleted as if insert: [] was given.">单个文档变更的表示，作为传递给 <a href="#doc.ChangeSet.create"><code>ChangeSet.create</code></a> 的参数。变更可以影响标记（当存在 <code>add</code> 或 <code>remove</code> 时），或者替换文档的一部分（否则）。当既没有标记也没有 <code>insert</code> 时，给定的范围将被删除，就像提供了 <code>insert: []</code> 一样。</p>
 </div>
 <pre class="refcode">  <a href="#doc.ChangeSet.Change.from" class="def" id="doc.ChangeSet.Change.from">from</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>
 </pre>
@@ -2028,20 +1935,15 @@ addEventListener("load", function() {
 <div class="doc indent2">
 <p data-x-en="The end position. When not given, this defaults to from for replacement changes, and from + 1 for changes that add or remove marks.">结束位置。如果未指定，对于替换更改，默认为 <code>from</code>；对于添加或删除标记的更改，默认为 <code>from + 1</code>。</p>
 </div>
-<pre class="refcode">  <a href="#doc.ChangeSet.Change.insert" class="def" id="doc.ChangeSet.Change.insert">insert</a>?: <a href="#doc.Slice" class="ref">Slice</a> | <span class="keyword">readonly</span> <a href="#doc.Token" class="ref">Token</a>[]
+<pre class="refcode">  <a href="#doc.ChangeSet.Change.insert" class="def" id="doc.ChangeSet.Change.insert">insert</a>?: <span class="keyword">readonly</span> <a href="#doc.Token" class="ref">Token</a>[]
 </pre>
 <div class="doc indent2">
-<p data-x-en="Replace the given range with this slice. If fit is true and a Slice is given here, its context will be used to do the fitting.">用此切片替换给定的范围。如果 <code>fit</code> 为 <code>true</code> 且此处提供了 <a href="#doc.Slice"><code>Slice</code></a>，则其上下文将用于执行适配。</p>
-</div>
-<pre class="refcode">  <a href="#doc.ChangeSet.Change.fit" class="def" id="doc.ChangeSet.Change.fit">fit</a>?: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>
-</pre>
-<div class="doc indent2">
-<p data-x-en="For deletions or insertions where it isn't obvious that the replacement will produce a valid document, set this to true.">对于无法明显判断替换后是否会产生有效文档的删除或插入操作，请将此项设置为 <code>true</code>。</p>
+<p data-x-en="Replace the given range with precisely the given tokens.">用给定的标记精确替换给定的范围。</p>
 </div>
 <pre class="refcode">  <a href="#doc.ChangeSet.Change.add" class="def" id="doc.ChangeSet.Change.add">add</a>?: <a href="#doc.Mark" class="ref">Mark</a>
 </pre>
 <div class="doc indent2">
-<p data-x-en="Add the given mark to this change's range. Cannot be combined with insert.">将给定的标记添加到此更改的范围。不能与 <code>insert</code> 结合使用。</p>
+<p data-x-en="Add the given mark to the given range.">将给定的标记添加到给定的范围。</p>
 </div>
 <pre class="refcode">  <a href="#doc.ChangeSet.Change.remove" class="def" id="doc.ChangeSet.Change.remove">remove</a>?: <a href="#doc.Mark" class="ref">Mark</a>
 </pre>
@@ -2051,16 +1953,47 @@ addEventListener("load", function() {
 <pre class="refcode">}
 </pre>
 </section>
-<pre class="refcode"><span class="keyword">type</span> <a href="#doc.ChangeSet.Spec" class="def" id="doc.ChangeSet.Spec">ChangeSet.Spec</a> = <a href="#doc.ChangeSet" class="ref">ChangeSet</a> | <a href="#doc.ChangeSet.Change" class="ref">ChangeSet.Change</a> | {
-  <a href="#doc.ChangeSet.Spec.correct" class="def" id="doc.ChangeSet.Spec.correct">correct</a>: <a href="#doc.ChangeSet.Spec" class="ref">ChangeSet.Spec</a>,
-  <a href="#doc.ChangeSet.Spec.local" class="def" id="doc.ChangeSet.Spec.local">local</a>?: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>
-} | <span class="keyword">readonly</span> <a href="#doc.ChangeSet.Spec" class="ref">ChangeSet.Spec</a>[]
+<section class="interface">
+<pre class="refcode"><span class="keyword">interface</span> <a href="#doc.ChangeSet.FittedChange" class="def heading" id="doc.ChangeSet.FittedChange">ChangeSet.FittedChange</a> {
 </pre>
 <div class="doc indent1">
-<p data-x-en="This type is used to describe a change set. A spec can be a single change, an existing change set, a set of changes wrapped in a correction scope, or an array of the same.">此类型用于描述<a href="#doc.ChangeSet.create">变更集</a>。规范可以是单个变更、现有的变更集、封装在更正范围内的变更集，或是上述内容的数组。</p>
-<p data-x-en="The from and to positions in the changes in a set spec all refer to the origin document. It is not necessary to 'compensate' for earlier changes in those specified later. If, for some reason, you have changes that should be applied after each other, create multiple change sets and compose them.">集合规范中变更的 <a href="#doc.ChangeSet.Change.from"><code>from</code></a> 和 <a href="#doc.ChangeSet.Change.to"><code>to</code></a> 位置均指向源文档。无需对后续指定的变更进行“补偿”以考虑之前的变更。如果由于某种原因，您需要按顺序应用多个变更，请创建多个变更集并对它们进行 <a href="#doc.ChangeSet.compose">组合</a>。</p>
-<p data-x-en="By default, the provider of changes vouches for their correctness. It is possible to create change sets that will error when you try to apply them, because applying them does not create a well formed document.">默认情况下，变更提供者对其正确性负责。可以创建在尝试应用时会报错的变更集，因为应用这些变更无法生成格式良好的文档。</p>
-<p data-x-en="When making changes where you cannot guarantee that they fit, you should either use ChangeSet.Change.fit, which will try to change the range of a change to make it fit, or the {correct} form, which will combine the changes it is given, and then process them as a whole to make sure they produce a valid document. The local flag indicates that the effect of changes should be kept as narrow as possible—for example, that nodes opened but not closed by them should not extend to cover content after the change.">在进行无法保证能适配的更改时，您应使用 <a href="#doc.ChangeSet.Change.fit"><code>ChangeSet.Change.fit</code></a>（它将尝试调整更改的范围以使其适配），或使用 <code>{correct}</code> 形式（它将合并所给的更改，然后整体处理以确保生成有效的文档）。<code>local</code> 标志表示更改的影响应尽可能局限——例如，由更改打开但未关闭的节点不应延伸至覆盖更改之后的内容。</p>
+<p data-x-en="A fitted change will fit its slice into or near the given document range. Will make sure the result is valid and the change doesn't unduly change the depth of content after it. When a slice with a context is given, that will be used to inform the fit.">适配后的变更会将其切片适配到给定文档范围之内或附近。它将确保结果是有效的，并且该变更不会不当改变其后内容的深度。当提供带有 <a href="#doc.Slice.context">上下文</a> 的切片时，该上下文将用于指导适配过程。</p>
+</div>
+<pre class="refcode">  <a href="#doc.ChangeSet.FittedChange.from" class="def" id="doc.ChangeSet.FittedChange.from">from</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="The start of the replaced range.">被替换范围的起始位置。</p>
+</div>
+<pre class="refcode">  <a href="#doc.ChangeSet.FittedChange.to" class="def" id="doc.ChangeSet.FittedChange.to">to</a>?: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="The end of the replaced range. Defaults to from.">被替换范围的结束位置。默认为 <code>from</code>。</p>
+</div>
+<pre class="refcode">  <a href="#doc.ChangeSet.FittedChange.fit" class="def" id="doc.ChangeSet.FittedChange.fit">fit</a>: <a href="#doc.Slice" class="ref">Slice</a> | <span class="keyword">readonly</span> <a href="#doc.Token" class="ref">Token</a>[]
+</pre>
+<div class="doc indent2">
+<p data-x-en="The content to insert.">要插入的内容。</p>
+</div>
+<pre class="refcode">}
+</pre>
+</section>
+<pre class="refcode"><span class="keyword">type</span> <a href="#doc.ChangeSet.Spec" class="def" id="doc.ChangeSet.Spec">ChangeSet.Spec</a> = <a href="#doc.ChangeSet" class="ref">ChangeSet</a> |
+  <a href="#doc.ChangeSet.Change" class="ref">ChangeSet.Change</a> |
+  <span class="keyword">readonly</span> <a href="#doc.ChangeSet.Change" class="ref">ChangeSet.Change</a>[] |
+  {<a href="#doc.ChangeSet.Spec.correct" class="def" id="doc.ChangeSet.Spec.correct">correct</a>: <a href="#doc.ChangeSet.Change" class="ref">ChangeSet.Change</a> | <span class="keyword">readonly</span> <a href="#doc.ChangeSet.Change" class="ref">ChangeSet.Change</a>[]} |
+  <a href="#doc.ChangeSet.FittedChange" class="ref">ChangeSet.FittedChange</a> |
+  {<a href="#doc.ChangeSet.Spec.merge" class="def" id="doc.ChangeSet.Spec.merge">merge</a>: <span class="keyword">readonly</span> <a href="#doc.ChangeSet.Spec" class="ref">ChangeSet.Spec</a>[]}
+</pre>
+<div class="doc indent1">
+<p data-x-en="Data type used to describe document changes, as argument to ChangeSet.create or the changes field in a transaction spec. May take several forms:">用于描述文档更改的数据类型，作为 <a href="#doc.ChangeSet.create"><code>ChangeSet.create</code></a> 的参数或事务规范中的 <a href="#state.Transaction.Spec.changes"><code>changes</code> 字段</a>。可采取多种形式：</p>
+<ul>
+<li data-x-en="A Change object or array of such objects, which describe a precise set of changes. These put the responsibility for validity on the caller, and will not be checked until they are applied."><p>一个 <a href="#doc.ChangeSet.Change"><code>Change</code> 对象</a> 或此类对象的数组，用于描述一组精确的变更。这些变更将有效性验证的责任交由调用方承担，在应用之前不会进行检查。</p></li>
+<li data-x-en="A set of changes to be combined and then corrected, making sure they add up to a valid set."><p>一组需要合并并随后修正的更改，确保它们最终构成一个有效的集合。</p></li>
+<li data-x-en="An existing change set."><p>一个现有的变更集。</p></li>
+<li data-x-en="A fitted change."><p>一个<a href="#doc.ChangeSet.FittedChange">拟合变更</a>。</p></li>
+<li data-x-en="A group of change specs to resolve and merge."><p>一组待解决并<a href="#doc.ChangeSet.merge">合并</a>的变更规范。</p></li>
+</ul>
+<p data-x-en="All document positions in a given group of change specs refer to the document at the start of the change.">给定变更规范组中的所有文档位置均指变更开始时的文档。</p>
 </div>
 <pre class="refcode"><span class="keyword">type</span> <a href="#doc.ChangeSet.Sections" class="def" id="doc.ChangeSet.Sections">ChangeSet.Sections</a> = <span class="keyword">readonly</span> <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>[]
 </pre>
@@ -2069,14 +2002,11 @@ addEventListener("load", function() {
 </div>
 <pre class="refcode"><span class="keyword">type</span> <a href="#doc.ChangeSet.JSON" class="def" id="doc.ChangeSet.JSON">ChangeSet.JSON</a> = <span class="keyword">readonly</span> (<a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a> | [
   <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
-  <span class="keyword">readonly</span> <a href="#doc.Token.JSON" class="ref">Token.JSON</a>[] | <span class="keyword">readonly</span> ({
-    <a href="#doc.ChangeSet.JSON.set" class="def" id="doc.ChangeSet.JSON.set">set</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>,
-    <a href="#doc.ChangeSet.JSON.value" class="def" id="doc.ChangeSet.JSON.value">value</a>: <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any">any</a>
-  } | {<a href="#doc.ChangeSet.JSON.remove" class="def" id="doc.ChangeSet.JSON.remove">remove</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>} | {
-    <a href="#doc.ChangeSet.JSON.modify" class="def" id="doc.ChangeSet.JSON.modify">modify</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>,
-    <a href="#doc.ChangeSet.JSON.plus" class="def" id="doc.ChangeSet.JSON.plus">plus</a>?: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any">any</a>[],
-    <a href="#doc.ChangeSet.JSON.minus" class="def" id="doc.ChangeSet.JSON.minus">minus</a>?: <span class="keyword">readonly</span> <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any">any</a>[]
-  })[]
+  <span class="keyword">readonly</span> <a href="#doc.Token.JSON" class="ref">Token.JSON</a>[] | <span class="keyword">readonly</span> {
+    <a href="#doc.ChangeSet.JSON.mark" class="def" id="doc.ChangeSet.JSON.mark">mark</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>,
+    <a href="#doc.ChangeSet.JSON.rem" class="def" id="doc.ChangeSet.JSON.rem">rem</a>?: <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any">any</a>,
+    <a href="#doc.ChangeSet.JSON.add" class="def" id="doc.ChangeSet.JSON.add">add</a>?: <a class="prim" href="https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any">any</a>
+  }[]
 ])[]
 </pre>
 <div class="doc indent1">
@@ -2284,7 +2214,7 @@ addEventListener("load", function() {
   ): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a> | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/undefined">undefined</a>
 </pre>
 <div class="doc indent2">
-<p data-x-en="Called when a plot is entered.">当进入绘图区域时调用。</p>
+<p data-x-en="Called when a plot is entered. If this returns false, the walk will not enter the plot, but immediately move past it. This may cause a walk to move further than its given length position, if the entered plot cover that.">当进入地块时调用。如果此方法返回 <code>false</code>，则行走将不会进入该地块，而是立即越过它。如果所进入的地块覆盖了给定长度位置，这可能导致行走移动的距离超过其指定的长度位置。</p>
 </div>
 <pre class="refcode">  <a href="#doc.Pos.Walker.leavePlot" class="def" id="doc.Pos.Walker.leavePlot">leavePlot</a>(
     <a href="#doc.Pos.Walker.leavePlot.tag" class="def" id="doc.Pos.Walker.leavePlot.tag">tag</a>: <a href="#doc.Plot.Tag" class="ref">Plot.Tag</a>,
@@ -2323,17 +2253,32 @@ addEventListener("load", function() {
 <pre class="refcode">  <a href="#doc.Pos.Node.before" class="def" id="doc.Pos.Node.before">before</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>
 </pre>
 <div class="doc indent2">
-<p data-x-en="The position before the node. Will raise an error if this is the document top node.">节点之前的位置。如果这是文档的顶层节点，将抛出错误。</p>
+<p data-x-en="The position offset before the node. Will raise an error if this is the document top node.">节点之前的位置偏移量。如果这是文档的顶层节点，将抛出错误。</p>
 </div>
 <pre class="refcode">  <a href="#doc.Pos.Node.after" class="def" id="doc.Pos.Node.after">after</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>
 </pre>
 <div class="doc indent2">
-<p data-x-en="The position after the node. Throws if this is a document.">节点之后的位置。如果这是文档，则抛出异常。</p>
+<p data-x-en="The position offset after the node. Throws if this is the outer document.">节点之后的位置偏移量。如果这是外部文档，则抛出异常。</p>
+</div>
+<pre class="refcode">  <a href="#doc.Pos.Node.posBefore" class="def" id="doc.Pos.Node.posBefore">posBefore</a>: <a href="#doc.Pos" class="ref">Pos</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="The Pos before the node.">节点之前的 <a href="#doc.Pos"><code>Pos</code></a>。</p>
+</div>
+<pre class="refcode">  <a href="#doc.Pos.Node.posAfter" class="def" id="doc.Pos.Node.posAfter">posAfter</a>: <a href="#doc.Pos" class="ref">Pos</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="The Pos before the node.">节点之前的 <a href="#doc.Pos"><code>Pos</code></a>。</p>
 </div>
 <pre class="refcode">  <a href="#doc.Pos.Node.depth" class="def" id="doc.Pos.Node.depth">depth</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>
 </pre>
 <div class="doc indent2">
 <p data-x-en="The depth of this node (the number of parent nodes, not counting the document).">此节点的深度（父节点的数量，不包括文档）。</p>
+</div>
+<pre class="refcode">  <a href="#doc.Pos.Node.nthParent" class="def" id="doc.Pos.Node.nthParent">nthParent</a>(<a href="#doc.Pos.Node.nthParent.n" class="def" id="doc.Pos.Node.nthParent.n">n</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>): <a href="#doc.Pos.Plot" class="ref">Pos.Plot</a> | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="Get the Nth parent, if available. Will return this.parent for 0, that plot's parent for 1, and so on.">获取第 N 级父级（如果存在）。对于 0，将返回 <code>this.parent</code>；对于 1，将返回该图表的父级，依此类推。</p>
 </div>
 <pre class="refcode">  <a href="#doc.Pos.Node.doc" class="def" id="doc.Pos.Node.doc">doc</a>: <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>
 </pre>
@@ -2360,6 +2305,16 @@ addEventListener("load", function() {
 <div class="doc indent2">
 <p data-x-en="The node after this node, if any.">此节点之后的节点（如果存在）。</p>
 </div>
+<pre class="refcode">  <a href="#doc.Pos.Node.tag" class="def" id="doc.Pos.Node.tag">tag</a>: <a href="#doc.Node.Tag" class="ref">Node.Tag</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="The tag of the target node.">目标节点的标签。</p>
+</div>
+<pre class="refcode">  <a href="#doc.Pos.Node.type" class="def" id="doc.Pos.Node.type">type</a>: <a href="#doc.Node.Type" class="ref">Node.Type</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="The type of the target node.">目标节点的类型。</p>
+</div>
 <pre class="refcode">}
 </pre>
 </section>
@@ -2378,6 +2333,21 @@ addEventListener("load", function() {
 </pre>
 <div class="doc indent2">
 <p data-x-en="The position at end of this plot's content.">此图表内容结束时的位置。</p>
+</div>
+<pre class="refcode">  <a href="#doc.Pos.Plot.posAtStart" class="def" id="doc.Pos.Plot.posAtStart">posAtStart</a>: <a href="#doc.Pos" class="ref">Pos</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="A Pos at the start of this plot.">此图表起始处的 <a href="#doc.Pos"><code>Pos</code></a>。</p>
+</div>
+<pre class="refcode">  <a href="#doc.Pos.Plot.posAtEnd" class="def" id="doc.Pos.Plot.posAtEnd">posAtEnd</a>: <a href="#doc.Pos" class="ref">Pos</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="A Pos at the end of this plot.">此图末尾处的一个 <a href="#doc.Pos"><code>Pos</code></a>。</p>
+</div>
+<pre class="refcode">  <a href="#doc.Pos.Plot.content" class="def" id="doc.Pos.Plot.content">content</a>: <span class="keyword">readonly</span> <a href="#doc.Node" class="ref">Node</a>[]
+</pre>
+<div class="doc indent2">
+<p data-x-en="Get the content of this plot.">获取该情节的内容。</p>
 </div>
 <pre class="refcode">}
 </pre>
@@ -2758,6 +2728,11 @@ addEventListener("load", function() {
 </pre>
 <div class="doc indent2">
 <p data-x-en="Return the extent of the word around the given position, as a text selection, or null if there is no word there.">返回给定位置周围单词的范围，作为文本选择；如果该位置没有单词，则返回 null。</p>
+</div>
+<pre class="refcode">  <a href="#state.GardState.parseRules" class="def" id="state.GardState.parseRules">parseRules</a>: <a href="#doc.parse.Rule.Set" class="ref">parse.Rule.Set</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="The configured parse rules for the state.">该状态的<a href="#state.GardState.parseRule">已配置</a>解析规则。</p>
 </div>
 <pre class="refcode">  <span class="keyword">static</span> <a href="#state.GardState.reconfigure" class="def" id="state.GardState.reconfigure">reconfigure</a>: <a href="#state.Transaction.Effect.Type" class="ref">Transaction.Effect.Type</a>&lt;
     <a href="#state.GardState.Extension" class="ref">GardState.Extension</a>
@@ -3202,6 +3177,11 @@ addEventListener("load", function() {
 </pre>
 <div class="doc indent1">
 <p data-x-en="Configure whether to use visual or logical cursor motion in bidirectional text. The default is visual, where pressing left/right arrow keys moves the cursor in the direction that corresponds to the arrow on key. When disabled, the motion uses the string index order instead.">配置在双向文本中是使用视觉光标移动还是逻辑光标移动。默认为视觉模式，此时按下左/右箭头键会使光标向与按键上箭头方向一致的方向移动。禁用后，移动将改用字符串索引顺序。</p>
+</div>
+<pre class="refcode"><a href="#state.GardState.parseRule" class="def" id="state.GardState.parseRule">GardState.parseRule</a>: <a href="#state.GardState.Facet" class="ref">GardState.Facet</a>&lt;<a href="#doc.parse.Rule" class="ref">parse.Rule</a>&gt;
+</pre>
+<div class="doc indent1">
+<p data-x-en="Facet used to register additional parse rules to be used by the schema (see also parseRules).">用于向架构注册额外解析规则的 Facet（另见 <a href="#state.GardState.parseRules"><code>parseRules</code></a>）。</p>
 </div>
 <section class="class">
 <pre class="refcode"><span class="keyword">class</span> <a href="#state.Transaction" class="def heading" id="state.Transaction">Transaction</a> {
@@ -4035,7 +4015,8 @@ addEventListener("load", function() {
 </div>
 <pre class="refcode">  <span class="keyword">static</span> <a href="#state.Correction.check" class="def" id="state.Correction.check">check</a>(
     <a href="#state.Correction.check.changes" class="def" id="state.Correction.check.changes">changes</a>: <a href="#doc.ChangeSet" class="ref">ChangeSet</a>,
-    <a href="#state.Correction.check.doc" class="def" id="state.Correction.check.doc">doc</a>: <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>,
+    <a href="#state.Correction.check.docA" class="def" id="state.Correction.check.docA">docA</a>: <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>,
+    <a href="#state.Correction.check.docB" class="def" id="state.Correction.check.docB">docB</a>: <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>,
     <a href="#state.Correction.check.corrections" class="def" id="state.Correction.check.corrections">corrections</a>: <span class="keyword">readonly</span> <a href="#state.Correction" class="ref">Correction</a>[]
   ): <a href="#doc.ChangeSet" class="ref">ChangeSet</a> | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
 </pre>
@@ -4311,7 +4292,7 @@ addEventListener("load", function() {
 <div class="doc indent2">
 <p data-x-en="Facet that allows you to register handlers to override paste behavior.">允许您注册处理程序以覆盖粘贴行为的 Facet。</p>
 </div>
-<pre class="refcode">  <a href="#editor.Wordgard.paste" class="def" id="editor.Wordgard.paste">paste</a>(<a href="#editor.Wordgard.paste.html" class="def" id="editor.Wordgard.paste.html">html</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>, <a href="#editor.Wordgard.paste.text" class="def" id="editor.Wordgard.paste.text">text</a>?: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>)
+<pre class="refcode">  <a href="#editor.Wordgard.paste" class="def" id="editor.Wordgard.paste">paste</a>(<a href="#editor.Wordgard.paste.html" class="def" id="editor.Wordgard.paste.html">html</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>, <a href="#editor.Wordgard.paste.text" class="def" id="editor.Wordgard.paste.text">text</a>?: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a>, <a href="#editor.Wordgard.paste.plain" class="def" id="editor.Wordgard.paste.plain">plain</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a> = false)
 </pre>
 <div class="doc indent2">
 <p data-x-en="Perform a paste with the given content. This will run paste handlers and, if none handles the paste, fall back to the default handling.">使用给定内容执行粘贴操作。这将运行<a href="#editor.Wordgard.pasteHandler">粘贴处理器</a>，如果没有任何处理器处理该粘贴，则回退到默认处理。</p>
@@ -6321,6 +6302,11 @@ addEventListener("load", function() {
 <div class="doc indent2">
 <p data-x-en="Define a menu button.">定义一个菜单按钮。</p>
 </div>
+<pre class="refcode">  <a href="#command.Menu.Button.configure" class="def" id="command.Menu.Button.configure">configure</a>(<a href="#command.Menu.Button.configure.spec" class="def" id="command.Menu.Button.configure.spec">spec</a>: <a class="ref" href="https://www.typescriptlang.org/docs/handbook/utility-types.html#partialtype">Partial</a>&lt;<a href="#command.Menu.Button.Spec" class="ref">Menu.Button.Spec</a>&gt;): <a href="#command.Menu.Button" class="ref">Menu.Button</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="Reconfigure this button, returning a new button with some of the configuration fields overwritten.">重新配置此按钮，返回一个新按钮，其中部分配置字段已被覆盖。</p>
+</div>
 <pre class="refcode">}
 </pre>
 </section>
@@ -6389,6 +6375,13 @@ addEventListener("load", function() {
 </pre>
 <div class="doc indent2">
 <p data-x-en="Define a custom menu item.">定义自定义菜单项。</p>
+</div>
+<pre class="refcode">  <a href="#command.Menu.CustomControl.configure" class="def" id="command.Menu.CustomControl.configure">configure</a>(<a href="#command.Menu.CustomControl.configure.spec" class="def" id="command.Menu.CustomControl.configure.spec">spec</a>: <a class="ref" href="https://www.typescriptlang.org/docs/handbook/utility-types.html#partialtype">Partial</a>&lt;
+    <a href="#command.Menu.CustomControl.Spec" class="ref">Menu.CustomControl.Spec</a>
+  &gt;): <a href="#command.Menu.CustomControl" class="ref">Menu.CustomControl</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="Reconfigure this control.">重新配置此控件。</p>
 </div>
 <pre class="refcode">}
 </pre>
@@ -6540,6 +6533,11 @@ addEventListener("load", function() {
 </pre>
 <div class="doc indent2">
 <p data-x-en="Define a submenu.">定义子菜单。</p>
+</div>
+<pre class="refcode">  <a href="#command.Menu.Submenu.configure" class="def" id="command.Menu.Submenu.configure">configure</a>(<a href="#command.Menu.Submenu.configure.spec" class="def" id="command.Menu.Submenu.configure.spec">spec</a>: <a class="ref" href="https://www.typescriptlang.org/docs/handbook/utility-types.html#partialtype">Partial</a>&lt;<a href="#command.Menu.Submenu.Spec" class="ref">Menu.Submenu.Spec</a>&gt;): <a href="#command.Menu.Submenu" class="ref">Menu.Submenu</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="Reconfigure this submenu, creating a new menu with some of the configuration fields overwritten.">重新配置此子菜单，创建一个新菜单，其中部分配置字段被覆盖。</p>
 </div>
 <pre class="refcode">  <a href="#command.Menu.Submenu.template" class="def" id="command.Menu.Submenu.template">template</a>(
     ...<a href="#command.Menu.Submenu.template.content" class="def" id="command.Menu.Submenu.template.content">content</a>: (<a href="#command.Menu.Template" class="ref">Menu.Template</a> | <a href="#command.Menu.Item" class="ref">Menu.Item</a> | <span class="literal">"..."</span>)[]
@@ -6926,7 +6924,7 @@ addEventListener("load", function() {
   <a href="#command.clearNonFitting.schema" class="def" id="command.clearNonFitting.schema">schema</a>: <a href="#doc.Schema" class="ref">Schema</a>,
   <a href="#command.clearNonFitting.node" class="def" id="command.clearNonFitting.node">node</a>: <a href="#doc.Pos.Plot" class="ref">Pos.Plot</a>,
   <a href="#command.clearNonFitting.type" class="def" id="command.clearNonFitting.type">type</a>: <a href="#doc.Plot.Type" class="ref">Plot.Type</a>
-): <a href="#doc.ChangeSet.Spec" class="ref">ChangeSet.Spec</a>
+): <a href="#doc.ChangeSet.Change" class="ref">ChangeSet.Change</a>[]
 </pre>
 <div class="doc indent1">
 <p data-x-en="Remove all content in node that is not allowed to appear in type.">移除 `<code>node</code>` 中所有不允许出现在 `<code>type</code>` 中的内容。</p>
@@ -6943,7 +6941,7 @@ addEventListener("load", function() {
 <pre class="refcode"><a href="#command.wrapBlockRange" class="def" id="command.wrapBlockRange">wrapBlockRange</a>(
   <a href="#command.wrapBlockRange.range" class="def" id="command.wrapBlockRange.range">range</a>: {<a href="#command.wrapBlockRange.range.from" class="def" id="command.wrapBlockRange.range.from">from</a>: <a href="#doc.Pos" class="ref">Pos</a>, <a href="#command.wrapBlockRange.range.to" class="def" id="command.wrapBlockRange.range.to">to</a>: <a href="#doc.Pos" class="ref">Pos</a>},
   <a href="#command.wrapBlockRange.wrapper" class="def" id="command.wrapBlockRange.wrapper">wrapper</a>: <a href="#doc.Plot.Tag" class="ref">Plot.Tag</a>
-): <a href="#doc.ChangeSet.Spec" class="ref">ChangeSet.Spec</a>[]
+): <a href="#doc.ChangeSet.Spec" class="ref">ChangeSet.Spec</a>
 </pre>
 <div class="doc indent1">
 <p data-x-en="Wrap the given range in the given wrapper tag. The caller is responsible for verifying that this is actually a valid wrapping. It is recommended to use findWrappable for finding wrap positions in non-trivial situations.">将给定范围用指定的包装标签包裹。调用方负责验证这确实是一个有效的包装。建议在非平凡情况下使用 <a href="#command.findWrappable"><code>findWrappable</code></a> 来查找包装位置。</p>
@@ -8097,6 +8095,8 @@ addEventListener("load", function() {
 </div>
 <pre class="refcode">  <a href="#table.TableMap.cellRect" class="def" id="table.TableMap.cellRect">cellRect</a>(<a href="#table.TableMap.cellRect.pos" class="def" id="table.TableMap.cellRect.pos">pos</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>): <a href="#table.TableMap.Rect" class="ref">TableMap.Rect</a>
 </pre>
+<pre class="refcode">  <a href="#table.TableMap.cellRect" class="def">cellRect</a>(<a href="#table.TableMap.cellRect.pos_2" class="def" id="table.TableMap.cellRect.pos_2">pos</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>, <a href="#table.TableMap.cellRect.required" class="def" id="table.TableMap.cellRect.required">required</a>: <span class="literal">false</span>): <a href="#table.TableMap.Rect" class="ref">TableMap.Rect</a> | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
+</pre>
 <div class="doc indent2">
 <p data-x-en="Find the dimensions of the cell at the given position.">查找给定位置处的单元格尺寸。</p>
 </div>
@@ -8113,7 +8113,7 @@ addEventListener("load", function() {
 <pre class="refcode">  <a href="#table.TableMap.cellsInRect" class="def" id="table.TableMap.cellsInRect">cellsInRect</a>(<a href="#table.TableMap.cellsInRect.rect" class="def" id="table.TableMap.cellsInRect.rect">rect</a>: <a href="#table.TableMap.Rect" class="ref">TableMap.Rect</a>): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>[]
 </pre>
 <div class="doc indent2">
-<p data-x-en="Return the position of all cells that have their top start corner in the given rectangle.">返回所有左上角位于给定矩形内的单元格位置。</p>
+<p data-x-en="Return the position of all cells that overlap the given rectangle.">返回所有与给定矩形重叠的单元格的位置。</p>
 </div>
 <pre class="refcode">  <a href="#table.TableMap.cellAt" class="def" id="table.TableMap.cellAt">cellAt</a>(<a href="#table.TableMap.cellAt.col" class="def" id="table.TableMap.cellAt.col">col</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>, <a href="#table.TableMap.cellAt.row" class="def" id="table.TableMap.cellAt.row">row</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>): <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a> | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
 </pre>
@@ -8370,8 +8370,8 @@ addEventListener("load", function() {
 <p data-x-en="The phrase set for the core package and basic menu items.">为核心包和基本菜单项设置的短语。</p>
 </div>
 <pre class="refcode"><a href="#phrases.imagePhrases" class="def" id="phrases.imagePhrases">imagePhrases</a>: <a href="#phrases.PhraseSet" class="ref">PhraseSet</a>&lt;
-  <span class="literal">"figure"</span> | <span class="literal">"auto"</span> | <span class="literal">"width"</span> | <span class="literal">"cancel"</span> | <span class="literal">"insert"</span> |
-    <span class="literal">"group_image"</span> | <span class="literal">"insert_image"</span> | <span class="literal">"update_image"</span> | <span class="literal">"update"</span> | <span class="literal">"inline"</span> |
+  <span class="literal">"figure"</span> | <span class="literal">"auto"</span> | <span class="literal">"width"</span> | <span class="literal">"cancel"</span> | <span class="literal">"group_image"</span> |
+    <span class="literal">"insert_image"</span> | <span class="literal">"update_image"</span> | <span class="literal">"update"</span> | <span class="literal">"insert"</span> | <span class="literal">"inline"</span> |
     <span class="literal">"figure_center"</span> | <span class="literal">"figure_end"</span> | <span class="literal">"captioned"</span> | <span class="literal">"image_style"</span> | <span class="literal">"uploading"</span> |
     <span class="literal">"upload_failed"</span> | <span class="literal">"resize_up"</span> | <span class="literal">"resize_down"</span> |
     <span class="literal">"upload_image"</span> | <span class="literal">"image_source"</span> | <span class="literal">"alt_text"</span> | <span class="literal">"describe_image"</span>

@@ -52,9 +52,9 @@ function liftEmptyBlock(state, splitListItem = true) {
     let sel = state.sel, block = sel.head.textblockParent;
     if (!block || !sel.head.isAtStart(block) || !sel.head.isAtEnd(block))
         return false;
-    if (splitListItem && block.parent?.parent && block.index && block.parent.parent.node.type.hasRole(Node.Role.List))
+    if (splitListItem && block.parent?.parent && block.index && block.parent.parent.type.hasRole(Node.Role.List))
         return {
-            changes: { from: block.before, insert: [Plot.End, block.parent.node.tag] },
+            changes: { from: block.before, insert: [Plot.End, block.parent.tag] },
             scrollIntoView: true,
             userEvent: "split.list"
         };
@@ -69,7 +69,7 @@ function liftTextblock(state) {
 function liftBlock(state, block) {
     let start = block.before, end = block.after, before = [], after = [];
     for (let level = block.parent, index = block.index, atStart = true, atEnd = true, first = true; level; first = false, index = level.index, level = level.parent) {
-        if (!first && state.schema.canContain(level.node.type, block.node.type))
+        if (!first && state.schema.canContain(level.type, block.type))
             return {
                 changes: [
                     { from: start, to: block.before, insert: before },
@@ -78,7 +78,7 @@ function liftBlock(state, block) {
                 scrollIntoView: true,
                 userEvent: "unwrap"
             };
-        if (level.node.isInline || level.node.type.isolating)
+        if (level.node.isInline || level.type.isolating)
             break;
         if (index)
             atStart = false;
@@ -86,31 +86,31 @@ function liftBlock(state, block) {
             start--;
         else
             before.push(Plot.End);
-        if (index < level.node.content.length - 1)
+        if (index < level.content.length - 1)
             atEnd = false;
         if (atEnd)
             end++;
         else
-            after.unshift(atStart ? level.node.tag : level.node.tag.split(false));
+            after.unshift(atStart ? level.tag : level.tag.split(false));
     }
     return false;
 }
 function enterInCode(state) {
     let { sel } = state, { head } = sel;
-    if (!head.parent.node.inlineContent || !head.parent.node.type.preserveWhitespace ||
+    if (!head.parent.node.inlineContent || !head.parent.type.preserveWhitespace ||
         head.parent.start != sel.anchor.parent.start || !state.schema.lineBreak)
         return false;
     if (sel.selection.empty && head.parent.parent && !head.inText && head.index > 1 &&
         head.nodeBefore.type == state.schema.lineBreak.type &&
         (head.pos == head.parent.end || head.nodeAfter.type == state.schema.lineBreak.type) &&
-        head.parent.node.content[head.index - 2].type == state.schema.lineBreak.type) {
-        let textblock = state.schema.defaultContentPlot(head.parent.parent.node.type);
+        head.parent.content[head.index - 2].type == state.schema.lineBreak.type) {
+        let textblock = state.schema.defaultContentPlot(head.parent.parent.type);
         if (textblock?.type.inlineContent)
             return {
                 changes: {
                     from: head.pos - 2, to: head.pos + 1,
                     insert: head.pos == head.parent.end ? [Plot.End, textblock, Plot.End]
-                        : [Plot.End, textblock, Plot.End, head.parent.node.tag]
+                        : [Plot.End, textblock, Plot.End, head.parent.tag]
                 },
                 selection: GardSelection.cursor(head.pos, -1),
                 scrollIntoView: true,
@@ -126,52 +126,56 @@ function enterInCode(state) {
 }
 function splitTextblock(state, splitListItem = true) {
     let { from, to } = state.sel, { schema } = state.doc;
-    let before = from.textblockParent;
-    if (!before || !before.parent || before.node.type.isolating)
+    let block = from.textblockParent;
+    if (!block || !block.parent || block.type.isolating)
         return false;
+    let { doc } = state, changeSet;
+    if (to.pos > from.pos) {
+        changeSet = ChangeSet.create(doc, { from: from.pos, to: to.pos, fit: [] });
+        doc = changeSet.apply(doc);
+        from = doc.resolve(changeSet.mapPos(to.pos, -1));
+        block = from.textblockParent;
+        if (!block || !block.parent)
+            return false;
+    }
     let tokens = [];
     for (let p = from.parent;; p = p.parent) {
         tokens.push(Plot.End);
-        if (p == before)
+        if (p == block)
             break;
     }
-    if (splitListItem && !before.parent.node.type.hasRole(Node.Role.List) &&
-        before.isFirst && before.parent.parent?.node.type.hasRole(Node.Role.List))
-        tokens.push(Plot.End, before.parent.node.tag.split(false));
-    let after = to.textblockParent;
-    if (after) {
-        let atEnd = true, insert = tokens.length;
-        for (let p = to.parent, index = to.index;; index = p.index + 1, p = p.parent) {
-            if (index < p.node.content.length)
-                atEnd = false;
-            let tag = p.node.tag.split(atEnd), nextTag = atEnd && !p.node.type.spec.preserveOnSplitAtEnd ? null : tag;
-            if (!nextTag || !schema.canContain(p.parent.node.type, tag.type)) {
-                if (!atEnd)
-                    return false;
-                let defaultType = schema.defaultContentPlot(p.parent.node.type);
-                if (defaultType)
-                    tag = schema.withMarksFrom(tag, defaultType);
-                else
-                    return false;
-            }
-            tokens.splice(insert, 0, tag);
-            if (p == after)
-                break;
+    if (splitListItem && !block.parent.type.hasRole(Node.Role.List) &&
+        block.isFirst && block.parent.parent?.type.hasRole(Node.Role.List))
+        tokens.push(Plot.End, block.parent.tag.split(false));
+    let atEnd = true, insert = tokens.length;
+    for (let p = from.parent, index = from.index;; index = p.index + 1, p = p.parent) {
+        if (index < p.node.content.length)
+            atEnd = false;
+        let tag = p.node.tag.split(atEnd), nextTag = atEnd && !p.type.spec.preserveOnSplitAtEnd ? null : tag;
+        if (!nextTag || !schema.canContain(p.parent.type, tag.type)) {
+            if (!atEnd)
+                return false;
+            let defaultType = schema.defaultContentPlot(p.parent.type);
+            if (defaultType)
+                tag = schema.withMarksFrom(tag, defaultType);
+            else
+                return false;
         }
+        tokens.splice(insert, 0, tag);
+        if (p == block)
+            break;
     }
-    let changes = [{
-            from: from.pos, to: to.pos,
-            insert: tokens
-        }];
-    if (from.isAtStart(before)) {
-        let deflt = schema.defaultContentPlot(before.parent.node.type);
-        if (deflt && !deflt.eq(before.node.tag))
+    let changes = [{ from: from.pos, insert: tokens }];
+    if (from.isAtStart(block)) {
+        let deflt = schema.defaultContentPlot(block.parent.type);
+        if (deflt && !deflt.eq(block.tag))
             changes.unshift({
-                from: before.before, to: before.start,
-                insert: [schema.withMarksFrom(before.node.tag, deflt)]
+                from: block.before, to: block.start,
+                insert: [schema.withMarksFrom(block.tag, deflt)]
             });
     }
-    let changeSet = ChangeSet.create(state.doc, { correct: changes, local: true });
+    let add = ChangeSet.create(doc, changes);
+    changeSet = changeSet ? changeSet.compose(add) : add;
     return {
         changes: changeSet,
         selection: GardSelection.cursor(changeSet.mapPos(to.pos, 1)),
@@ -180,17 +184,14 @@ function splitTextblock(state, splitListItem = true) {
     };
 }
 function deleteSelection(state) {
-    let { ranges } = state.selection;
-    if (ranges.every(r => r.from == r.to))
+    let { selection } = state;
+    if (selection.ranges.every(r => r.from == r.to))
         return false;
     return autoJoinBlocks(state, {
-        changes: {
-            correct: ranges.filter(r => r.from < r.to).map(r => ({ from: r.from, to: r.to, fit: true })),
-            local: true
-        },
-        selection: (cx, changes) => state.selection instanceof GardSelection.Text
-            ? GardSelection.near(cx, changes.mapPos(state.selection.head, -1), -1)
-            : state.selection.map(changes, cx),
+        changes: selection.replaceWith([]),
+        selection: (cx, changes) => selection instanceof GardSelection.Text
+            ? GardSelection.near(cx, changes.mapPos(selection.head, -1), -1)
+            : selection.map(changes, cx),
         scrollIntoView: true,
         userEvent: "delete.selection"
     });
@@ -202,13 +203,13 @@ function deleteEmptyPlot(state, dir = -1) {
     if (!plot.parent || plot.start < plot.end)
         return false;
     for (let parent = plot.parent;; parent = parent.parent) {
-        if (!parent || parent.node.type.isolating)
+        if (!parent || parent.type.isolating)
             return false;
-        if (parent.node.content.length > 1 || parent.node.type.canBeEmpty)
+        if (parent.content.length > 1 || parent.type.canBeEmpty)
             break;
     }
     return {
-        changes: { from: plot.before, to: plot.after, fit: true },
+        changes: { from: plot.before, to: plot.after, fit: [] },
         selection: (cx, changes) => GardSelection.near(cx, changes.mapPos(state.selection.head), dir, dir),
         scrollIntoView: true,
         userEvent: dir < 0 ? "delete.backward" : "delete.forward"
@@ -218,14 +219,14 @@ function joinBackward(state) {
     if (!state.selection.isCursor)
         return false;
     let { head } = state.sel, block = head.textblockParent;
-    if (!block || !head.isAtStart(block) || block.node.type.isolating)
+    if (!block || !head.isAtStart(block) || block.type.isolating)
         return false;
     let scan = block, target = scan.node;
     while (!scan.index) {
         if (!scan.parent)
             return false;
         scan = scan.parent;
-        if (scan.node.type.isolating || !scan.node.isBlock)
+        if (scan.type.isolating || !scan.node.isBlock)
             return false;
     }
     let before = scan.previousSibling, parent = scan.parent.node, pos = scan.start - 1;
@@ -247,12 +248,11 @@ function joinBackward(state) {
     if (!before.content.length && !before.tag.eq(target.tag) && schema.canContain(parent.type, target.type))
         changes.push({
             from: pos - before.length, to: pos - before.length + 1,
-            insert: [schema.withMarksFrom(before.tag, target.tag)]
+            insert: [target.tag]
         });
-    let changeSet = ChangeSet.create(state.doc, changes);
     return {
-        changes: changeSet,
-        selection: GardSelection.cursor(changeSet.mapPos(head.pos), -1),
+        changes: { merge: changes },
+        selection: (cx, changeSet) => GardSelection.cursor(changeSet.mapPos(head.pos), -1),
         scrollIntoView: true,
         userEvent: "join.backward"
     };
@@ -267,9 +267,9 @@ function joinListItems(state) {
         let next = scan.parent;
         if (!next)
             return false;
-        if (scan.node.isBlock && next.node.type.hasRole(Node.Role.List)) {
+        if (scan.node.isBlock && next.type.hasRole(Node.Role.List)) {
             const prev = scan.previousSibling;
-            if (!prev || !prev.isLeaf && scan.node.content.some(ch => !state.schema.canContain(prev.type, ch.type)))
+            if (!prev || !prev.isLeaf && scan.content.some(ch => !state.schema.canContain(prev.type, ch.type)))
                 return false;
             return {
                 changes: { from: scan.before - 1, to: scan.before + 1 },
@@ -286,16 +286,16 @@ function joinForward(state) {
     if (!state.selection.isCursor)
         return false;
     let { head } = state.sel, block = head.textblockParent;
-    if (!block || !head.isAtEnd(block) || block.node.type.isolating)
+    if (!block || !head.isAtEnd(block) || block.type.isolating)
         return false;
     let scan = block, target = scan.node;
     for (;;) {
         if (!scan.parent)
             return false;
-        if (scan.index < scan.parent.node.content.length - 1)
+        if (scan.index < scan.parent.content.length - 1)
             break;
         scan = scan.parent;
-        if (scan.node.type.isolating || !scan.node.isBlock)
+        if (scan.type.isolating || !scan.node.isBlock)
             return false;
     }
     let after = scan.nextSibling, parent = scan.parent.node, pos = scan.after;
@@ -318,7 +318,7 @@ function joinForward(state) {
             insert: [schema.withMarksFrom(target.tag, after.tag)]
         });
     return {
-        changes,
+        changes: { merge: changes },
         scrollIntoView: true,
         userEvent: "join.forward"
     };
@@ -330,13 +330,13 @@ function deleteBackward(state, word = false) {
     let { parent: scan, index, pos } = sel.head;
     if (!sel.head.inText)
         while (!index) {
-            if (scan.node.type.isolating || !scan.parent || (!scan.node.contentLength && scan.node.isInline))
+            if (scan.type.isolating || !scan.parent || (!scan.node.contentLength && scan.node.isInline))
                 return false;
             index = scan.index;
             scan = scan.parent;
             pos--;
         }
-    let next = sel.head.inText ? sel.head.nodeBefore : scan.node.content[--index];
+    let next = sel.head.inText ? sel.head.nodeBefore : scan.content[--index];
     for (;;) {
         if (next.isPlot && next.type.isolating)
             return false;
@@ -366,7 +366,7 @@ function deleteBackward(state, word = false) {
                 if (i == 0) {
                     if (!index)
                         break;
-                    next = scan.node.content[--index];
+                    next = scan.content[--index];
                     if (!next.is(Leaf.Text))
                         break;
                     i = next.param.length;
@@ -385,7 +385,7 @@ function deleteBackward(state, word = false) {
     let from = pos - next.length, to = pos;
     let parent = state.doc.resolve(pos).parent;
     if (next.isBlock)
-        while (parent && parent.node.isBlock && parent.node.content.length == 1) {
+        while (parent && parent.node.isBlock && parent.content.length == 1) {
             if (!parent.parent)
                 return false;
             parent = parent.parent;
@@ -404,14 +404,14 @@ function deleteForward(state, word = false) {
     let sel = state.sel;
     let { parent: scan, index, pos } = sel.head;
     if (!sel.head.inText)
-        while (index == scan.node.content.length) {
-            if (scan.node.type.isolating || !scan.parent || (!scan.node.contentLength && scan.node.isInline))
+        while (index == scan.content.length) {
+            if (scan.type.isolating || !scan.parent || (!scan.node.contentLength && scan.node.isInline))
                 return false;
             index = scan.index + 1;
             scan = scan.parent;
             pos++;
         }
-    let next = sel.head.inText ? sel.head.nodeAfter : scan.node.content[index];
+    let next = sel.head.inText ? sel.head.nodeAfter : scan.content[index];
     for (;;) {
         if (next.isPlot && next.type.isolating)
             return false;
@@ -439,9 +439,9 @@ function deleteForward(state, word = false) {
                 i++;
                 size++;
                 if (i == next.param.length) {
-                    if (index == scan.node.content.length - 1)
+                    if (index == scan.content.length - 1)
                         break;
-                    next = scan.node.content[++index];
+                    next = scan.content[++index];
                     if (!next.is(Leaf.Text))
                         break;
                     i = 0;
@@ -460,7 +460,7 @@ function deleteForward(state, word = false) {
     let from = pos, to = pos + next.length;
     let parent = state.doc.resolve(pos).parent;
     if (next.isBlock)
-        while (parent && parent.node.isBlock && parent.node.content.length == 1) {
+        while (parent && parent.node.isBlock && parent.content.length == 1) {
             if (!parent.parent)
                 return false;
             parent = parent.parent;
@@ -487,8 +487,8 @@ function selectedTextblocks(state) {
 }
 function clearNonFitting(schema, node, type) {
     let changes = [];
-    for (let i = 0, pos = node.start; i < node.node.content.length; i++) {
-        let child = node.node.content[i], end = pos + child.length;
+    for (let i = 0, pos = node.start; i < node.content.length; i++) {
+        let child = node.content[i], end = pos + child.length;
         if (!schema.canContain(type, child.type))
             changes.push({ from: pos, to: end });
         pos = end;
@@ -508,15 +508,15 @@ function findWrappable(from, to, wrapper) {
     }
     let { schema } = from.doc;
     for (;;) {
-        if (!pFrom.parent || pFrom.node.type.isolating)
+        if (!pFrom.parent || pFrom.type.isolating)
             return null;
-        if (pFrom.parent.start == pTo.parent.start && schema.canContain(pFrom.parent.node.type, wrapper.type))
+        if (pFrom.parent.start == pTo.parent.start && schema.canContain(pFrom.parent.type, wrapper.type))
             break;
         pFrom = pFrom.parent;
         pTo = pTo.parent;
     }
     for (let i = pFrom.index; i < pTo.index + 1; i++) {
-        let ch = pFrom.parent.node.content[i];
+        let ch = pFrom.parent.content[i];
         if (!schema.findWrapping(wrapper.type, ch.type))
             return null;
     }
@@ -555,7 +555,7 @@ function textblockChild(schema, type) {
 function findUnwrappable(schema, from, to, query) {
     let dFrom = from.depth, dTo = to.depth;
     let fromStart = from.parent.node.inlineContent ? from.parent.start : from.pos;
-    let fromTextblock = from.textblockParent?.node.type;
+    let fromTextblock = from.textblockParent?.type;
     let toEnd = to.parent.node.inlineContent ? to.parent.end : to.pos;
     let innerCandidates = [];
     let outerCandidates = [];
@@ -602,7 +602,7 @@ function doUnwrapBlock(block, from, to) {
     };
     let parent = block, index = 0, pos = block.start;
     for (;;) {
-        if (index == parent.node.content.length) {
+        if (index == parent.content.length) {
             if (parent == block) {                let tokens = [];
                 if (gapStart == block.before && outer.content.length == 1) {
                     let deflt = schema.createDefault(outer.type);
@@ -622,7 +622,7 @@ function doUnwrapBlock(block, from, to) {
             }
         }
         else {
-            let next = parent.node.content[index];
+            let next = parent.content[index];
             if (schema.canContain(outer.type, next.type) || wrapText && next.isPlot && next.inlineContent) {
                 if (from != null && pos + next.length <= from) {                    pos += next.length;
                     gapStart = pos;
@@ -638,7 +638,7 @@ function doUnwrapBlock(block, from, to) {
                         if (atStart)
                             upto--;
                         else
-                            tokens.splice(i, 0, cx.node.tag.split(false));
+                            tokens.splice(i, 0, cx.tag.split(false));
                         if (cx == block)
                             break;
                     }
@@ -651,7 +651,7 @@ function doUnwrapBlock(block, from, to) {
                     }
                     else {
                         replaceGap(pos + 1, [wrapText]);
-                        changes.push(clearNonFitting(schema, Pos.Plot.create(parent, next, pos, index), wrapText.type));
+                        changes = changes.concat(clearNonFitting(schema, Pos.Plot.create(parent, next, pos, index), wrapText.type));
                     }
                     pos += next.length;
                     index++;
@@ -669,40 +669,38 @@ function doUnwrapBlock(block, from, to) {
             }
         }
     }
-    return changes;
+    return { correct: changes };
 }
 function joinBlocks(before, after) {
     let changes = [{ from: before.end, to: after.start }];
-    let dBefore = before.depth, dAfter = after.depth;
-    let tokensAfter = [], posAfter = after.after, end = posAfter;
-    if (dBefore > dAfter) {
-        let extraContext = [];
-        for (let i = dBefore - dAfter, level = before.parent; i > 0; i--, level = level.parent)
-            extraContext.push(level.node.tag);
-        let nodeAfter = after.nextSibling;
-        for (let i = dBefore - dAfter - 1, joining = true; i >= 0; i--) {
-            let context = extraContext[i];
-            if (!joining || !nodeAfter || nodeAfter.isLeaf || nodeAfter.type != context.type || !context.type.spec.autoJoin ||
-                (typeof context.type.spec.autoJoin == "function" && !context.type.spec.autoJoin(context, nodeAfter.tag)))
-                joining = false;
-            if (joining)
+    let close = [], open = [], posAfter = after.after, end = posAfter;
+    let dBefore = before.depth, dAfter = after.depth, dMax = Math.max(dBefore, dAfter);
+    for (let d = 1, canJoin = true; d < dMax; d++) {
+        let pBefore = d < dBefore ? before.nthParent(dBefore - 1 - d) : null;
+        let pAfter = d < dAfter ? after.nthParent(dAfter - 1 - d) : null;
+        if (pBefore && pAfter && canJoin &&
+            (pBefore.start == pAfter.start ||
+                pAfter.end > after.end + (dAfter - d) && canAutoJoin(pBefore.tag, pAfter.tag))) ;
+        else {
+            let next = canJoin && pBefore && (pAfter || after).nextSibling;
+            if (next && next.isPlot && canAutoJoin(pBefore.tag, next.tag)) {
                 end++;
-            else
-                tokensAfter.push(Plot.End);
+            }
+            else {
+                if (pBefore)
+                    close.push(Plot.End);
+                if (pAfter) {
+                    if (pAfter.end > after.end + (dAfter - d))
+                        open.push(pAfter.tag);
+                    else
+                        end++;
+                }
+                canJoin = false;
+            }
         }
     }
-    else if (dAfter > dBefore) {
-        for (let i = dAfter - dBefore, level = after, atEnd = true; i > 0; i--, level = level.parent) {
-            if (level.nextSibling)
-                atEnd = false;
-            if (atEnd)
-                end++;
-            else
-                tokensAfter.unshift(level.parent.node.tag);
-        }
-    }
-    if (tokensAfter.length || end > posAfter)
-        changes.push({ from: posAfter, to: end, insert: tokensAfter });
+    if (open.length || close.length || end > posAfter)
+        changes.push({ from: posAfter, to: end, insert: close.concat(open) });
     return changes;
 }
 function canAddMarkInRange(doc, from, to, mark) {
@@ -716,6 +714,12 @@ function canAddMarkInRange(doc, from, to, mark) {
     });
     return found;
 }
+function canAutoJoin(a, b) {
+    if (a.type != b.type)
+        return false;
+    let { autoJoin } = a.type.spec;
+    return typeof autoJoin == "function" ? autoJoin(a, b) : !!autoJoin;
+}
 function autoJoinBlocks(state, tr) {
     if (!tr.changes)
         return tr;
@@ -726,23 +730,17 @@ function autoJoinBlocks(state, tr) {
     let cursor = doc.resolve(0), check = (pos) => {
         cursor = cursor.advance(pos - cursor.pos);
         let before = cursor.nodeBefore, after = cursor.nodeAfter;
-        if (before && after && before.isPlot && before.isBlock && after.isPlot && after.type == before.type) {
-            let { autoJoin } = after.type.spec;
-            if (autoJoin && (typeof autoJoin != "function" || autoJoin(before.tag, after.tag))) {
-                let from = pos - 1, to = pos + 1;
-                for (;;) {
-                    let last = before.lastChild, first = after.firstChild;
-                    if (!first || !last || first.isLeaf || last.isLeaf || first.type != last.type || first.isInline)
-                        break;
-                    autoJoin = last.type.spec.autoJoin;
-                    if (!autoJoin || (typeof autoJoin == "function" && !autoJoin(last.tag, first.tag)))
-                        break;
-                    from--, to++;
-                    before = last;
-                    after = first;
-                }
-                append.push({ from, to });
+        if (before && after && before.isPlot && before.isBlock && after.isPlot && canAutoJoin(before.tag, after.tag)) {
+            let from = pos - 1, to = pos + 1;
+            for (;;) {
+                let last = before.lastChild, first = after.firstChild;
+                if (!first || !last || first.isLeaf || last.isLeaf || !canAutoJoin(last.tag, first.tag) || first.isInline)
+                    break;
+                from--, to++;
+                before = last;
+                after = first;
             }
+            append.push({ from, to });
         }
     };
     changes.iterGaps(() => { }, (_fromA, _toA, fromB, toB) => {
@@ -763,7 +761,7 @@ const insertText = ({ state }, { from, to, insert, userEvent }) => {
     let marks = (isSel && state.sel.activeMarks) || state.doc.resolve(from).marks(state.doc.resolve(to));
     return {
         changes: isSel ? selection.replaceWith(insert ? Leaf.text(insert, marks) : [])
-            : { from, to, insert: insert ? [Leaf.text(insert, marks)] : undefined, fit: true },
+            : { from, to, fit: insert ? [Leaf.text(insert, marks)] : [] },
         scrollIntoView: true,
         selection: (cx, changes) => GardSelection.near(cx, changes.mapPos(to, 1), -1),
         userEvent
@@ -773,7 +771,7 @@ const insertLineBreak = ({ state }) => {
     if (state.readOnly)
         return false;
     let { doc, sel } = state;
-    let brk = doc.schema.lineBreak, parent = sel.from.parent.node.type;
+    let brk = doc.schema.lineBreak, parent = sel.from.parent.type;
     let insertBreak = brk && doc.schema.canContain(parent, brk.type);
     if (!(insertBreak || parent.preserveWhitespace && sel.to.parent.start == sel.from.parent.start))
         return false;
@@ -794,13 +792,13 @@ const enter = ({ state }) => {
     let { sel, doc } = state;
     if (!sel.head.parent.node.inlineContent || !sel.anchor.parent.node.inlineContent) {
         let { from, to } = sel;
-        let wrap = doc.schema.findWrapping(from.parent.node.type, Leaf.Text);
+        let wrap = doc.schema.findWrapping(from.parent.type, Leaf.Text);
         if (!wrap)
             return false;
         let content = [];
         for (let i = wrap.length - 1; i >= 0; i--)
             content = [wrap[i].create(content)];
-        let changes = ChangeSet.create(state.doc, { from: from.pos, to: to.pos, insert: content, fit: true });
+        let changes = ChangeSet.create(state.doc, { from: from.pos, to: to.pos, fit: content });
         let placed = content.length ? changes.findInserted(t => t == content[0].tag) : null;
         return {
             changes,
@@ -837,7 +835,7 @@ const deleteToLineEnd = (wg, dir) => {
     if (!end || end.head == selection.head)
         return false;
     return {
-        changes: { correct: dir == "forward" ? { from: selection.head, to: end.head } : { from: end.head, to: selection.head } },
+        changes: dir == "forward" ? { from: selection.head, to: end.head, fit: [] } : { from: end.head, to: selection.head, fit: [] },
         scrollIntoView: true,
         userEvent: "delete." + dir
     };
@@ -867,7 +865,7 @@ const killToLineEnd = wg => {
         return false;
     if (end.head > selection.head)
         return {
-            changes: { correct: { from: selection.head, to: end.head } },
+            changes: { from: selection.head, to: end.head, fit: [] },
             scrollIntoView: true,
             effects: killText(state, selection.head, end.head),
             userEvent: "delete.forward"
@@ -888,7 +886,7 @@ const killToLineEnd = wg => {
     let next = state.sel.head.nodeAfter;
     if (next)
         return {
-            changes: { correct: { from: selection.head, to: selection.head + next.length } },
+            changes: { from: selection.head, to: selection.head + next.length, fit: [] },
             scrollIntoView: true,
             effects: killText(state, selection.head, selection.head + next.length),
             userEvent: "delete.forward"
@@ -919,7 +917,7 @@ const deleteLine = wg => {
     if (!start || !end || start.head >= end.head)
         return false;
     return {
-        changes: { correct: { from: start.head, to: end.head } },
+        changes: { from: start.head, to: end.head, fit: [] },
         scrollIntoView: true,
         userEvent: "delete.line"
     };
@@ -946,14 +944,14 @@ const setTextblockType = ({ state }, tag) => {
         return false;
     let changes = [], { schema } = state.doc;
     for (let block of selectedTextblocks(state)) {
-        if (!block.node.tag.eq(tag) && block.parent && schema.canContain(block.parent.node.type, tag.type)) {
-            changes.push({ from: block.before, to: block.before + 1, insert: [schema.withMarksFrom(block.node.tag, tag)] });
-            changes.push(clearNonFitting(schema, block, tag.type));
+        if (!block.tag.eq(tag) && block.parent && schema.canContain(block.parent.type, tag.type)) {
+            changes.push({ from: block.before, to: block.before + 1, insert: [schema.withMarksFrom(block.tag, tag)] });
+            changes = changes.concat(clearNonFitting(schema, block, tag.type));
         }
     }
     if (!changes.length)
         return false;
-    return autoJoinBlocks(state, { changes, scrollIntoView: true, userEvent: "settype" });
+    return autoJoinBlocks(state, { changes: { correct: changes }, scrollIntoView: true, userEvent: "settype" });
 };
 const unwrapBlock = ({ state }, query) => {
     if (state.readOnly)
@@ -972,7 +970,7 @@ const unwrapBlock = ({ state }, query) => {
     if (!targets.length)
         return false;
     return autoJoinBlocks(state, {
-        changes,
+        changes: { merge: changes },
         scrollIntoView: true,
         userEvent: "unwrap"
     });
@@ -990,7 +988,7 @@ const wrapBlock = ({ state }, wrapper) => {
     }
     if (!changes.length)
         return false;
-    return autoJoinBlocks(state, { changes, scrollIntoView: true, userEvent: "wrap" });
+    return autoJoinBlocks(state, { changes: { merge: changes }, scrollIntoView: true, userEvent: "wrap" });
 };
 const toggleBlock = (target, tag) => {
     return unwrapBlock(target, tag) || wrapBlock(target, tag);
@@ -1034,8 +1032,8 @@ const setAlignment = ({ state }, align) => {
         align = ltrAtCursor(state) == (align == "left") ? null : "end";
     let changes = [];
     for (let block of selectedTextblocks(state)) {
-        let cur = block.node.tag.mark(Alignment);
-        if (cur != align && schema.markAllowed(Alignment, block.node.type))
+        let cur = block.tag.mark(Alignment);
+        if (cur != align && schema.markAllowed(Alignment, block.type))
             changes.push(align ? { from: block.before, add: Alignment.of(align) } : { from: block.before, remove: Alignment.of(cur) });
     }
     if (!changes.length)
@@ -1051,8 +1049,8 @@ const setDirection = ({ state }, dir) => {
         return false;
     let changes = [];
     for (let block of selectedTextblocks(state)) {
-        let cur = block.node.tag.mark(Direction);
-        if (cur != dir && schema.markAllowed(Direction, block.node.type))
+        let cur = block.tag.mark(Direction);
+        if (cur != dir && schema.markAllowed(Direction, block.type))
             changes.push(dir ? { from: block.before, add: Direction.of(dir) } : { from: block.before, remove: Direction.of(cur) });
     }
     if (!changes.length)
@@ -1073,7 +1071,7 @@ const toggleList = ({ state }, listTag) => {
 const listIsActive = (listTag) => state => {
     return selectedTextblocks(state).every(b => {
         let item = isListItem(b);
-        return item && item.parent.node.type == listTag.type;
+        return item && item.parent.type == listTag.type;
     });
 };
 function isListItem(node) {
@@ -1081,7 +1079,7 @@ function isListItem(node) {
         let { parent } = node;
         if (!parent)
             return null;
-        if (parent.node.tag.type.hasRole(Node.Role.List))
+        if (parent.tag.type.hasRole(Node.Role.List))
             return first ? node : null;
         first = node.isFirst;
         node = parent;
@@ -1097,17 +1095,17 @@ function addList(state, blocks, listTag) {
     let lastItem = -1, { schema } = state.doc;
     for (let block of blocks) {
         let item = isListItem(block), wrap;
-        if (!item && block.parent && schema.canContain(block.parent.node.type, listTag.type) &&
-            ((wrap = schema.findWrapping(listTag.type, block.node.type)) && wrap.length == 1 ||
+        if (!item && block.parent && schema.canContain(block.parent.type, listTag.type) &&
+            ((wrap = schema.findWrapping(listTag.type, block.type)) && wrap.length == 1 ||
                 (wrap = schema.findWrapping(listTag.type, Leaf.Text)) && wrap.length == 1)) {
             chAfter.add(block.before);
             chBefore.add(block.after);
             plan.push({ wrap: block, item: wrap[0] });
             lastItem = block.before;
         }
-        else if (item?.parent && item.parent.node.tag.type != listTag.type &&
-            schema.canContain(listTag.type, item.node.type) &&
-            item.parent.parent && schema.canContain(item.parent.parent.node.type, listTag.type) &&
+        else if (item?.parent && item.parent.tag.type != listTag.type &&
+            schema.canContain(listTag.type, item.type) &&
+            item.parent.parent && schema.canContain(item.parent.parent.type, listTag.type) &&
             item.before != lastItem) {
             chAfter.add(item.before);
             chBefore.add(item.after);
@@ -1160,10 +1158,10 @@ function removeList(state, blocks, listTag) {
         if (!item)
             continue;
         let list = item.parent, parent = list.parent, rewrap = null;
-        if (parent && list.node.isPlot && list.node.type == listTag.type && item.before != lastItem &&
+        if (parent && list.node.isPlot && list.type == listTag.type && item.before != lastItem &&
             (item.node.isTextblock
-                ? (rewrap = schema.defaultContentPlot(parent.node.type)) && rewrap.isTextblock
-                : schema.canContain(parent.node.type, block.node.type))) {
+                ? (rewrap = schema.defaultContentPlot(parent.type)) && rewrap.isTextblock
+                : schema.canContain(parent.type, block.type))) {
             lastItem = item.before;
             plan.push({ item, rewrap: rewrap });
             chAfter.add(item.before);
@@ -1347,6 +1345,7 @@ const Menu = /*@__PURE__*/(function (Menu) {
             this.label = spec.label;
         }
         static define(spec) { return new Button(spec); }
+        configure(spec) { return new Button({ ...this.spec, ...spec }); }
     }
     Menu.Button = Button;
     (function (Button) {
@@ -1382,6 +1381,7 @@ const Menu = /*@__PURE__*/(function (Menu) {
             this.setEnabled = spec.setEnabled;
         }
         static define(spec) { return new CustomControl(spec); }
+        configure(spec) { return new CustomControl({ ...this.spec, ...spec }); }
     }
     Menu.CustomControl = CustomControl;
     class Group {
@@ -1434,6 +1434,7 @@ const Menu = /*@__PURE__*/(function (Menu) {
             this.content = spec.content;
         }
         static define(spec) { return new Submenu(spec); }
+        configure(spec) { return new Submenu({ ...this.spec, ...spec }); }
         template(...content) {
             return Template.new(this, content.length ? content : ["..."]);
         }

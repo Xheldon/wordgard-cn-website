@@ -197,6 +197,10 @@ const Alignment = /*@__PURE__*/(() => Mark.Type.define("Alignment", {
     target: [G.Textblock, Figure],
     keepOnTypeChange: true,
     shape: { attribute: "style", value: align => `text-align: ${align}` },
+    validate: val => {
+        if (val != "end" && val != "center")
+            throw new ValidationError(`Invalid aligment value: ${val}`);
+    },
     parseRules: [
         { attribute: "style/text-align", readAttribute: value => /^(end|center)$/.test(value) ? value : parse.Reject }
     ]
@@ -259,21 +263,27 @@ const Link = /*@__PURE__*/Mark.Type.define("Link", {
         element: "a",
         preferTarget: "a[href]",
         attributes: href => ({ href }),
-        readElement: dom => dom.href
+        readElement: dom => dom.getAttribute("href")
     },
 });
 const Code = /*@__PURE__*/Mark.define("Code", {
     rank: 80,
     shape: { element: "code" }
 });
+function validateColor(col) {
+    if (/[;{}]/.test(col))
+        throw new ValidationError(`Invalid color value: ${col}`);
+}
 const Color = /*@__PURE__*/Mark.Type.define("Color", {
     rank: 30,
     shape: { attribute: "style/color", value: 0 },
+    validate: validateColor,
     spanning: true,
 });
 const BackgroundColor = /*@__PURE__*/Mark.Type.define("BackgroundColor", {
     rank: 35,
     shape: { attribute: "style/background-color", value: 0 },
+    validate: validateColor,
     spanning: true,
 });
 const Doc = /*@__PURE__*/(() => Plot.defineDoc({

@@ -16,7 +16,7 @@ function inlineDoc() {
 function selectionInType(tag) {
     return (state) => {
         let { sel } = state, block = sel.head.textblockParent;
-        return !!block && block.start == sel.anchor.textblockParent?.start && block.node.tag.eq(tag);
+        return !!block && block.start == sel.anchor.textblockParent?.start && block.tag.eq(tag);
     };
 }
 function paragraph() {
@@ -89,7 +89,7 @@ function alignment() {
 }
 function alignmentAtCursor(state) {
     let block = state.sel.head.textblockParent;
-    return (block && block.node.tag.mark(Alignment)) || null;
+    return (block && block.tag.mark(Alignment)) || null;
 }
 ;alignment = /*@__PURE__*/(function (alignment) {
     alignment.keyBindings = [
@@ -199,7 +199,7 @@ function blockquote() {
         run: Command.bind(toggleBlock, Blockquote),
         active: state => {
             for (let cur = state.sel.head.parent; cur; cur = cur.parent)
-                if (cur.node.type == Blockquote.type)
+                if (cur.type == Blockquote.type)
                     return true;
             return false;
         },
@@ -230,8 +230,7 @@ function horizontalRule() {
         apply: (state, m) => {
             let changes = ChangeSet.create(state.doc, {
                 from: m[0].from.pos, to: m[0].to.pos,
-                insert: [HorizontalRule],
-                fit: true
+                fit: [HorizontalRule]
             });
             let hr = changes.findInserted(t => t == HorizontalRule);
             if (hr == null)
@@ -315,8 +314,8 @@ function codeBlock() {
     codeBlock.createOnBackticks = GardState.prec.high(Command.handler(enter, wg => {
         let { sel } = wg.state, parent = sel.head.parent;
         if (!sel.selection.isCursor || !parent.node.isTextblock || sel.head.pos != parent.end ||
-            parent.node.length > 20 || parent.node.type == CodeBlock.type || !parent.parent ||
-            !wg.state.doc.schema.canContain(parent.parent.node.type, CodeBlock.type))
+            parent.node.length > 20 || parent.type == CodeBlock.type || !parent.parent ||
+            !wg.state.doc.schema.canContain(parent.parent.type, CodeBlock.type))
             return false;
         let text = wg.state.textblockMap(sel.head.parent);
         let match = /^```\s*([^\s`]+\s*)?$/.exec(text.text);
@@ -426,7 +425,7 @@ const languageSelect = /*@__PURE__*/Decoration.Tag.widget.derived(CodeBlock, "en
 ;codeBlockLanguage = /*@__PURE__*/(function (codeBlockLanguage) {
     codeBlockLanguage.selectLanguage = wg => {
         let blk = wg.state.sel.head.textblockParent;
-        if (!blk || blk.node.type != CodeBlock.type)
+        if (!blk || blk.type != CodeBlock.type)
             return false;
         let sel = wg.nodeDOM(blk.before)?.querySelector("select.wg-code-language");
         if (!sel)
@@ -590,8 +589,8 @@ const imageTypes = [Image, Figure, CaptionedFigure];
 function activeImage(sel) {
     if (sel.selection instanceof GardSelection.Node && imageTypes.includes(sel.selection.node.type))
         return sel.selection.node.tag;
-    if (sel.head.parent.start == sel.anchor.parent.start && sel.head.parent.node.type == CaptionedFigure)
-        return sel.head.parent.node.tag;
+    if (sel.head.parent.start == sel.anchor.parent.start && sel.head.parent.type == CaptionedFigure)
+        return sel.head.parent.tag;
     return null;
 }
 const svg = "http://www.w3.org/2000/svg";
@@ -709,15 +708,11 @@ function finishInsertImage(wg, form) {
         marks = ImageSize.of(Number(data.get("size"))).addToSet(marks);
     let tag = type == "inline" ? Image.of(src, marks) : cap ? CaptionedFigure.of(src, marks) : Figure.of(src, marks);
     let change;
-    if (sel.from.parent.node.type == CaptionedFigure && sel.to.parent.start == sel.from.parent.start) {
-        let from = sel.from.parent.before;
-        if (tag instanceof Plot.Tag)
-            change = { from, to: from + 1, insert: [tag] };
-        else
-            change = { from, to: sel.from.parent.after, insert: [tag], fit: true };
+    if (sel.from.parent.type == CaptionedFigure && sel.to.parent.start == sel.from.parent.start) {
+        change = { from: sel.from.parent.before, to: sel.from.parent.after, fit: [tag] };
     }
     else {
-        change = { from: sel.from.pos, to: sel.to.pos, insert: [tag instanceof Plot.Tag ? tag.create() : tag], fit: true };
+        change = { from: sel.from.pos, to: sel.to.pos, fit: [tag instanceof Plot.Tag ? tag.create() : tag] };
     }
     let changes = ChangeSet.create(state.doc, change), pos = changes.findInserted(t => t == tag) ?? change.from;
     wg.dispatch({
@@ -978,7 +973,7 @@ const resizeHandlers = /*@__PURE__*/(() => [
         let dropPos = { x: event.clientX, y: event.clientY };
         Promise.all(uploads).then(urls => {
             wg.dispatch({
-                changes: { from: wg.posAtCoords(dropPos).pos, insert: urls.map(u => type.of(u)), fit: true },
+                changes: { from: wg.posAtCoords(dropPos).pos, fit: urls.map(u => type.of(u)) },
                 userEvent: "drop.image"
             });
         }, err => {
@@ -1327,7 +1322,7 @@ function computeLinkTooltip(state) {
     let { head } = state.sel, before = head.nodeBefore, link = before && Link.isInSet(before.marks);
     if (!link || head.matchingParent(plot => state.isAtom(plot.type)))
         return null;
-    let start = head.pos - before.length, end = head.pos, siblings = head.parent.node.content;
+    let start = head.pos - before.length, end = head.pos, siblings = head.parent.content;
     for (let index = head.index - 1; index > 0 && link.isInSet(siblings[index - 1].marks);)
         start -= siblings[--index].length;
     for (let index = head.index; index < siblings.length && link.isInSet(siblings[index].marks);)

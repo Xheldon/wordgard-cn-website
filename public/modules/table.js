@@ -41,7 +41,7 @@ class TableMap {
     get height() { return this.data.height; }
     get table() { return this.data.table; }
     get tablePos() { return this.start - 1; }
-    cellRect(pos) {
+    cellRect(pos, required = true) {
         let localPos = pos - this.start, { map, width, height } = this.data;
         for (let i = 0; i < map.length; i++)
             if (map[i] == localPos) {
@@ -53,6 +53,8 @@ class TableMap {
                     endRow++;
                 return new TableMap.Rect(startCol, startRow, endCol, endRow);
             }
+        if (!required)
+            return null;
         throw new RangeError(`No cell with offset ${pos} found`);
     }
     nearestCell(pos, bias) {
@@ -89,13 +91,11 @@ class TableMap {
         for (let row = rect.startRow; row < rect.endRow; row++) {
             for (let col = rect.startCol; col < rect.endCol; col++) {
                 let index = row * width + col, pos = map[index];
-                if (pos > 0 && result.indexOf(pos + this.start) < 0 &&
-                    (col != rect.startCol || !col || map[index - 1] != pos) &&
-                    (row != rect.startRow || !row || map[index - width] != pos))
+                if (pos > 0 && result.indexOf(pos + this.start) < 0)
                     result.push(pos + this.start);
             }
         }
-        return result;
+        return result.sort((a, b) => a - b);
     }
     cellAt(col, row) {
         let { width, map } = this.data;
@@ -344,6 +344,7 @@ class CellSelection extends GardSelection {
         this.headCell = headCell;
         this._ranges = _ranges;
     }
+    get empty() { return false; }
     get ranges() { return this._ranges; }
     toSlice(doc) {
         let base = doc.resolve(this.anchorCell), table = base.parent.parent;
@@ -359,9 +360,9 @@ class CellSelection extends GardSelection {
                 added.add(cell);
                 rowContent.push(map.getCell(cell));
             }
-            rows.push(table.node.content[row].tag.create(rowContent));
+            rows.push(table.content[row].tag.create(rowContent));
         }
-        return Slice.of(rows, [table.node.tag]);
+        return Slice.of(rows, [table.tag]);
     }
     eq(other) {
         return other instanceof CellSelection && other.anchorCell == this.anchorCell && other.headCell == this.headCell;
@@ -406,9 +407,9 @@ class CellSelection extends GardSelection {
             return null;
         let { from, to } = sel, modified = false;
         for (let parent = doc.resolve(from).parent, cell = null; parent; parent = parent.parent) {
-            if (doc.schema.matchNode(parent.node.type, Node.Group.TableCell))
+            if (doc.schema.matchNode(parent.type, Node.Group.TableCell))
                 cell = parent;
-            if (parent.node.type == Table.type) {
+            if (parent.type == Table.type) {
                 if (to > parent.end) {
                     from = parent.before;
                     modified = true;
@@ -425,7 +426,7 @@ class CellSelection extends GardSelection {
             }
         }
         for (let parent = doc.resolve(sel.to).parent; parent; parent = parent.parent) {
-            if (parent.node.type == Table.type && from < parent.start) {
+            if (parent.type == Table.type && from < parent.start) {
                 to = parent.after;
                 modified = true;
             }
@@ -473,7 +474,11 @@ const tableCorrection = /*@__PURE__*/Correction.onContent(Table, pos => {
     for (let i = 0; i < map.data.problems.length; i++) {
         let prob = map.data.problems[i];
         if (prob.type == "collision") {
-            let pos = prob.pos + map.start, rect = map.cellRect(pos), cell = map.getCell(pos);
+            let pos = prob.pos + map.start, rect = map.cellRect(pos, false), cell = map.getCell(pos);
+            if (!rect) {
+                changes.push({ from: pos, to: pos + cell.length });
+                continue;
+            }
             let colSpan = ColSpan.isInSet(cell.marks), rowSpan = RowSpan.isInSet(cell.marks);
             if (colSpan)
                 changes.push({ from: pos, remove: colSpan });
@@ -510,7 +515,7 @@ const tableCorrection = /*@__PURE__*/Correction.onContent(Table, pos => {
             last = i;
         }
     for (let i = 0, curPos = pos.start; i < map.height; i++) {
-        let row = pos.node.content[i], end = curPos + row.length;
+        let row = pos.content[i], end = curPos + row.length;
         let add = mustAdd[i];
         if (add > 0) {
             let cell = schema.defaultContentPlot(row.tag.type);
@@ -556,6 +561,8 @@ function headerCellTag(schema) {
     return null;
 }
 const toggleHeaderCell = ({ state }) => {
+    if (state.readOnly)
+        return false;
     let cx = tableContext(state), header = headerCellTag(state.schema);
     if (!cx || !header)
         return false;
@@ -584,6 +591,8 @@ function selectedRect(state, cx) {
         : cx.map.cellRect(cx.cells[0]);
 }
 const addColumn = ({ state }, side) => {
+    if (state.readOnly)
+        return false;
     let cx = tableContext(state);
     if (!cx)
         return false;
@@ -608,13 +617,15 @@ const addColumn = ({ state }, side) => {
     };
 };
 const deleteColumn = ({ state }) => {
+    if (state.readOnly)
+        return false;
     let cx = tableContext(state);
     if (!cx)
         return false;
     let { map } = cx, rect = selectedRect(state, cx);
     if (rect.startCol == 0 && rect.endCol == map.width) {
         return {
-            changes: { from: map.tablePos, to: map.tablePos + map.table.length, fit: true },
+            changes: { from: map.tablePos, to: map.tablePos + map.table.length, fit: [] },
             selection: cx => GardSelection.near(cx, map.tablePos, 1, -1),
             userevent: "delete.table"
         };
@@ -662,6 +673,8 @@ const deleteColumn = ({ state }) => {
     };
 };
 const addRow = ({ state }, side) => {
+    if (state.readOnly)
+        return false;
     let cx = tableContext(state);
     if (!cx)
         return false;
@@ -692,13 +705,15 @@ const addRow = ({ state }, side) => {
     };
 };
 const deleteRow = ({ state }) => {
+    if (state.readOnly)
+        return false;
     let cx = tableContext(state);
     if (!cx)
         return false;
     let { map } = cx, rect = selectedRect(state, cx);
     if (rect.startRow == 0 && rect.endRow == map.height) {
         return {
-            changes: { from: map.tablePos, to: map.tablePos + map.table.length, fit: true },
+            changes: { from: map.tablePos, to: map.tablePos + map.table.length, fit: [] },
             selection: cx => GardSelection.near(cx, map.tablePos, 1, -1),
             userEvent: "delete.table"
         };
@@ -721,7 +736,6 @@ const deleteRow = ({ state }) => {
             if (below != null && !handled.has(below) && map.cellAt(col, rect.endRow - 1) == below) {
                 let cell = map.getCell(below), cellRect = map.cellRect(below);
                 let rowSpan = cellRect.endRow - rect.endRow;
-                changes.push({ from: below, to: below + cell.length });
                 let copy = cell.withMarks(rowSpan == 1 ? RowSpan.removeFromSet(cell.marks) : RowSpan.of(rowSpan).addToSet(cell.marks));
                 changes.push({ from: map.cellInsertionPos(cellRect.startCol, rect.endRow), insert: [copy] });
                 handled.add(below);
@@ -741,7 +755,7 @@ const deleteRow = ({ state }) => {
     };
 };
 const mergeCells = ({ state }) => {
-    if (!(state.selection instanceof CellSelection) || state.selection.ranges.length == 1)
+    if (state.readOnly || !(state.selection instanceof CellSelection) || state.selection.ranges.length == 1)
         return false;
     let cx = tableContext(state);
     let { map } = cx, rect = selectedRect(state, cx);
@@ -750,7 +764,7 @@ const mergeCells = ({ state }) => {
     let movedContent = [], changes = [];
     for (let i = 1; i < cx.cells.length; i++) {
         let pos = cx.cells[i], node = map.getCell(pos);
-        if (node.content.length && !(node.content[0].isPlot && !node.content[0].content.length))
+        if (node.content.length && !(node.content.length == 1 && node.content[0].isPlot && !node.content[0].content.length))
             movedContent = movedContent.concat(node.content);
         changes.push({ from: pos, to: pos + node.length });
     }
@@ -769,6 +783,8 @@ const mergeCells = ({ state }) => {
     };
 };
 const splitCell = ({ state }) => {
+    if (state.readOnly)
+        return false;
     let cx = tableContext(state);
     if (!cx || cx.cells.length > 1)
         return false;
@@ -811,7 +827,7 @@ function fitSlice(schema, parent, slice) {
     for (let i = wrap.length - 1; i >= 0; i--)
         content = [wrap[i].create(content)];
     let doc = schema.doc(content);
-    let changes = ChangeSet.create(doc, { from: wrap.length + 1, to: doc.length - wrap.length - 1, insert: slice, fit: true });
+    let changes = ChangeSet.create(doc, { from: wrap.length + 1, to: doc.length - wrap.length - 1, fit: slice });
     doc = changes.apply(doc);
     let node = doc.length > wrap.length && doc.plotAt(wrap.length);
     return node && node.type == parent.type ? node : null;
@@ -840,6 +856,8 @@ function ensureRectangular(schema, rows) {
                 widths[r] = (widths[r] || 0) + colSpan;
         }
     }
+    if (!widths.length)
+        return null;
     let width = widths.reduce((a, b) => Math.max(a, b));
     for (let r = 0; r < widths.length; r++) {
         if (r >= rows.length)
@@ -953,38 +971,32 @@ function isolateHorizontally(schema, map, startRow, endRow, col) {
 function insertCells(state, map, startCol, startRow, cells, event) {
     let { schema } = state.doc;
     let endCol = startCol + cells.width, endRow = startRow + cells.height;
-    let doc = state.doc, changeSet = null, changes = [];
-    function flush() {
-        if (changes.length) {
-            let newSet = ChangeSet.create(doc, changes);
-            doc = newSet.apply(doc);
-            changeSet = changeSet ? changeSet.compose(newSet) : newSet;
-            let table = doc.resolvePlot(map.tablePos);
-            map = TableMap.get(table.node, table.start);
-            changes = [];
-        }
+    let doc = state.doc, changeSet = null;
+    function add(spec) {
+        let newSet = ChangeSet.create(doc, spec);
+        doc = newSet.apply(doc);
+        changeSet = changeSet ? changeSet.compose(newSet) : newSet;
+        let table = doc.resolvePlot(map.tablePos);
+        map = TableMap.get(table.node, table.start);
     }
     if (map.width < endCol)
-        changes = growTableHorizontally(schema, map, endCol);
+        add(growTableHorizontally(schema, map, endCol));
     else if (endCol < map.width)
-        changes = isolateHorizontally(schema, map, startRow, endRow, endCol);
-    flush();
+        add(isolateHorizontally(schema, map, startRow, endRow, endCol));
     if (startCol)
-        changes = isolateHorizontally(schema, map, startRow, endRow, startCol);
-    flush();
+        add(isolateHorizontally(schema, map, startRow, endRow, startCol));
     if (map.height < endRow)
-        changes = growTableVertically(schema, map, endRow);
+        add(growTableVertically(schema, map, endRow));
     else if (endRow < map.height)
-        changes = isolateVertically(schema, map, startCol, endCol, endRow);
-    flush();
+        add(isolateVertically(schema, map, startCol, endCol, endRow));
     if (startRow)
-        changes = isolateVertically(schema, map, startCol, endCol, startRow);
-    flush();
+        add(isolateVertically(schema, map, startCol, endCol, startRow));
+    let insert = [];
     for (let i = 0; i < cells.height; i++) {
         let content = cells.rows[i], row = startRow + i;
-        changes.push({ from: map.cellInsertionPos(startCol, row), to: map.cellInsertionPos(endCol, row), insert: content });
+        insert.push({ from: map.cellInsertionPos(startCol, row), to: map.cellInsertionPos(endCol, row), insert: content });
     }
-    flush();
+    add(insert);
     let startCell = map.cellAt(startCol, startRow);
     let endCell = map.cellAt(endCol - 1, endRow - 1);
     let selection = startCell == null || endCell == null ? undefined
@@ -1034,9 +1046,9 @@ const tableDropHandler = /*@__PURE__*/Wordgard.dropHandler.of((wg, _event, pos, 
         let clear = [];
         wg.state.doc.iterate(move.from, move.to, (node, pos) => {
             if (wg.state.schema.matchNode(node.type, Node.Group.TableCell))
-                clear.push({ from: pos + 1, to: pos + node.length - 1, fit: true });
+                clear.push({ from: pos + 1, to: pos + node.length - 1, fit: [] });
         });
-        let tr2 = wg.state.update(Transaction.merge(wg.state, tr, { changes: clear }));
+        let tr2 = wg.state.update(Transaction.merge(wg.state, tr, { changes: { merge: clear } }));
         wg.dispatch(tr2);
     }
     else {
@@ -1178,7 +1190,7 @@ const tableIcon = {
 ;tableMenu = /*@__PURE__*/(function (tableMenu) {
     tableMenu.createTable = Menu.Submenu.define({
         select(state) {
-            return state.schema.has(Table) && !state.sel.head.matchingParent(plot => plot.type == Table.type);
+            return !state.readOnly && state.schema.has(Table) && !state.sel.head.matchingParent(plot => plot.type == Table.type);
         },
         label: tableIcon,
         description: tablePhrases.ref("insert_table"),
@@ -1189,7 +1201,7 @@ const tableIcon = {
     });
     tableMenu.modifyTable = Menu.Submenu.define({
         select(state) {
-            return !!state.sel.head.matchingParent(plot => plot.type == Table.type);
+            return !state.readOnly && !!state.sel.head.matchingParent(plot => plot.type == Table.type);
         },
         label: tableIcon,
         description: tablePhrases.ref("modify_table"),

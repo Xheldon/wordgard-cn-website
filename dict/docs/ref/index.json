@@ -6322,5 +6322,137 @@
   "Create a cell selection between the cells at the two given positions. If the positions don't point in front of cells or the cells are not in the same table, this will return null.": {
     "_translate": "在两个给定位置的单元格之间创建一个单元格选择。如果这些位置未指向单元格前方，或者单元格不在同一表格中，则返回 <code>null</code>。",
     "_note": ""
+  },
+  "Create an element, specifying the attributes as an object. Both the set of attributes and the array of children are optional. The literal number 0 is used to indicate a content hole in the array of children.": {
+    "_translate": "创建一个元素，将属性指定为一个对象。属性集和子元素数组均为可选。字面量数字 0 用于表示子元素数组中的内容占位符。",
+    "_note": ""
+  },
+  "Merge this change set with another one starting from the same document (doc) by transforming the other over this one and composing them.": {
+    "_translate": "将此变更集与另一个从同一文档（<code>doc</code>）开始的变更集合并，方法是将另一个变更集转换到当前变更集上，然后将它们组合起来。",
+    "_note": ""
+  },
+  "Create a change set from a description.": {
+    "_translate": "根据描述创建变更集。",
+    "_note": ""
+  },
+  "Replace the given range with precisely the given tokens.": {
+    "_translate": "用给定的标记精确替换给定的范围。",
+    "_note": ""
+  },
+  "Add the given mark to the given range.": {
+    "_translate": "将给定的标记添加到给定的范围。",
+    "_note": ""
+  },
+  "Representation of a single document change, as passed to ChangeSet.create. Changes can either affect marks (when add or remove is present), or replace a part of the document (otherwise). When neither a mark nor insert is present, the given range is deleted as if insert: [] was given.": {
+    "_translate": "单个文档变更的表示，作为传递给 <a href=\"#doc.ChangeSet.create\"><code>ChangeSet.create</code></a> 的参数。变更可以影响标记（当存在 <code>add</code> 或 <code>remove</code> 时），或者替换文档的一部分（否则）。当既没有标记也没有 <code>insert</code> 时，给定的范围将被删除，就像提供了 <code>insert: []</code> 一样。",
+    "_note": ""
+  },
+  "A fitted change will fit its slice into or near the given document range. Will make sure the result is valid and the change doesn't unduly change the depth of content after it. When a slice with a context is given, that will be used to inform the fit.": {
+    "_translate": "适配后的变更会将其切片适配到给定文档范围之内或附近。它将确保结果是有效的，并且该变更不会不当改变其后内容的深度。当提供带有 <a href=\"#doc.Slice.context\">上下文</a> 的切片时，该上下文将用于指导适配过程。",
+    "_note": ""
+  },
+  "The start of the replaced range.": {
+    "_translate": "被替换范围的起始位置。",
+    "_note": ""
+  },
+  "The content to insert.": {
+    "_translate": "要插入的内容。",
+    "_note": ""
+  },
+  "The end of the replaced range. Defaults to from.": {
+    "_translate": "被替换范围的结束位置。默认为 <code>from</code>。",
+    "_note": ""
+  },
+  "Data type used to describe document changes, as argument to ChangeSet.create or the changes field in a transaction spec. May take several forms:": {
+    "_translate": "用于描述文档更改的数据类型，作为 <a href=\"#doc.ChangeSet.create\"><code>ChangeSet.create</code></a> 的参数或事务规范中的 <a href=\"#state.Transaction.Spec.changes\"><code>changes</code> 字段</a>。可采取多种形式：",
+    "_note": ""
+  },
+  "A Change object or array of such objects, which describe a precise set of changes. These put the responsibility for validity on the caller, and will not be checked until they are applied.": {
+    "_translate": "一个 <a href=\"#doc.ChangeSet.Change\"><code>Change</code> 对象</a> 或此类对象的数组，用于描述一组精确的变更。这些变更将有效性验证的责任交由调用方承担，在应用之前不会进行检查。",
+    "_note": ""
+  },
+  "A set of changes to be combined and then corrected, making sure they add up to a valid set.": {
+    "_translate": "一组需要合并并随后进行修正的更改，确保它们最终构成一个有效的集合。",
+    "_note": ""
+  },
+  "An existing change set.": {
+    "_translate": "一个现有的变更集。",
+    "_note": ""
+  },
+  "A fitted change.": {
+    "_translate": "<p>一个<a href=\"#doc.ChangeSet.FittedChange\">拟合变更</a>。</p>",
+    "_note": ""
+  },
+  "A group of change specs to resolve and merge.": {
+    "_translate": "一组用于解决和<a href=\"#doc.ChangeSet.merge\">合并</a>的变更规范。",
+    "_note": ""
+  },
+  "All document positions in a given group of change specs refer to the document at the start of the change.": {
+    "_translate": "给定变更规范组中的所有文档位置均指变更开始时的文档。",
+    "_note": ""
+  },
+  "The position offset before the node. Will raise an error if this is the document top node.": {
+    "_translate": "节点之前的位置偏移量。如果这是文档的顶层节点，将抛出错误。",
+    "_note": ""
+  },
+  "The position offset after the node. Throws if this is the outer document.": {
+    "_translate": "节点之后的位置偏移量。如果这是外部文档，则抛出异常。",
+    "_note": ""
+  },
+  "The Pos before the node.": {
+    "_translate": "节点之前的 <a href=\"#doc.Pos\"><code>Pos</code></a>。",
+    "_note": ""
+  },
+  "Called when a plot is entered. If this returns false, the walk will not enter the plot, but immediately move past it. This may cause a walk to move further than its given length position, if the entered plot cover that.": {
+    "_translate": "当进入地块时调用。如果此方法返回 <code>false</code>，则行走将不会进入该地块，而是立即越过它。如果所进入的地块覆盖了给定长度位置，这可能导致行走移动的距离超过其指定的长度位置。",
+    "_note": ""
+  },
+  "Get the Nth parent, if available. Will return this.parent for 0, that plot's parent for 1, and so on.": {
+    "_translate": "获取第 N 级父级（如果存在）。对于 0，将返回 <code>this.parent</code>；对于 1，将返回该图表的父级，依此类推。",
+    "_note": ""
+  },
+  "The tag of the target node.": {
+    "_translate": "目标节点的标签。",
+    "_note": ""
+  },
+  "The type of the target node.": {
+    "_translate": "目标节点的类型。",
+    "_note": ""
+  },
+  "A Pos at the start of this plot.": {
+    "_translate": "此图表起始处的 <a href=\"#doc.Pos\"><code>Pos</code></a>。",
+    "_note": ""
+  },
+  "A Pos at the end of this plot.": {
+    "_translate": "此图末尾处的一个 <a href=\"#doc.Pos\"><code>Pos</code></a>。",
+    "_note": ""
+  },
+  "Get the content of this plot.": {
+    "_translate": "获取该情节的内容。",
+    "_note": ""
+  },
+  "The configured parse rules for the state.": {
+    "_translate": "该状态的<a href=\"#state.GardState.parseRule\">已配置</a>解析规则。",
+    "_note": ""
+  },
+  "Facet used to register additional parse rules to be used by the schema (see also parseRules).": {
+    "_translate": "用于向架构注册额外解析规则的 Facet（另见 <a href=\"#state.GardState.parseRules\"><code>parseRules</code></a>）。",
+    "_note": ""
+  },
+  "Reconfigure this button, returning a new button with some of the configuration fields overwritten.": {
+    "_translate": "重新配置此按钮，返回一个新按钮，其中部分配置字段已被覆盖。",
+    "_note": ""
+  },
+  "Reconfigure this control.": {
+    "_translate": "重新配置此控件。",
+    "_note": ""
+  },
+  "Reconfigure this submenu, creating a new menu with some of the configuration fields overwritten.": {
+    "_translate": "重新配置此子菜单，创建一个新菜单，其中部分配置字段被覆盖。",
+    "_note": ""
+  },
+  "Return the position of all cells that overlap the given rectangle.": {
+    "_translate": "返回所有与给定矩形重叠的单元格的位置。",
+    "_note": ""
   }
 }

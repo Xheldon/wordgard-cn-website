@@ -620,11 +620,11 @@ class GardSelection {
         let changes = [];
         for (let { from, to } of this.ranges) {
             if (from == this.from && to == this.to)
-                changes.push({ from, to, insert: content, fit: true });
+                changes.push({ from, to, fit: content });
             else if (from != to)
                 changes.push({ from, to });
         }
-        return { correct: changes };
+        return { merge: changes };
     }
     static atStart(cx, block) {
         return cursorAtStart(cx, block);
@@ -792,7 +792,7 @@ function scanNormalFrom(cx, from, side, forward) {
         pastBarrier = isBarrier(cx, block.node);
     }
     else {
-        pastBarrier = !pos.parent.parent && pos.index == (forward ? 0 : pos.parent.node.content.length);
+        pastBarrier = !pos.parent.parent && pos.index == (forward ? 0 : pos.parent.content.length);
         for (let { parent: { node }, index } = pos; !pastBarrier && (forward ? index : index < node.content.length);) {
             let next = node.content[forward ? index - 1 : index];
             if (isBarrier(cx, next))
@@ -852,7 +852,7 @@ function scanNormalFrom(cx, from, side, forward) {
 function findNormalAt(cx, pos, bias, defaultSide) {
     let res = cx.doc.resolve(pos), lowest = pos;
     if (res.inText) {
-        let text = res.parent.node.content[res.index].tag.param;
+        let text = res.parent.content[res.index].tag.param;
         let off = bias > 0 ? findClusterBreak(text, res.inText - 1) : findClusterBreak(text, res.inText + 1, false);
         pos += off - res.inText;
         if (off > 0 && off < text.length)
@@ -864,7 +864,7 @@ function findNormalAt(cx, pos, bias, defaultSide) {
         for (;;) {
             if (parent.node.inlineContent)
                 return { pos: curPos, side: defaultSide };
-            if (index == (dir > 0 ? parent.node.content.length : 0)) {
+            if (index == (dir > 0 ? parent.content.length : 0)) {
                 if (isBarrier(cx, parent.node) || !parent.parent)
                     break;
                 lowest = curPos = curPos + dir;
@@ -872,7 +872,7 @@ function findNormalAt(cx, pos, bias, defaultSide) {
                 parent = parent.parent;
             }
             else {
-                let nextIndex = index + (dir > 0 ? 0 : -1), next = parent.node.content[nextIndex];
+                let nextIndex = index + (dir > 0 ? 0 : -1), next = parent.content[nextIndex];
                 if (next.isLeaf || isBarrier(cx, next))
                     break;
                 if (!parent.node.inlineContent && next.inlineContent)
@@ -928,7 +928,7 @@ function wordAt(state, pos, bias) {
         }
         if (!i)
             break;
-        cur = res.parent.node.content[--i];
+        cur = res.parent.content[--i];
     }
     scanForward: for (let i = res.index + 1, cur = res.nodeAfter; cur;) {
         if (!cur.is(Leaf.Text))
@@ -942,9 +942,9 @@ function wordAt(state, pos, bias) {
             end += (next - j);
             j = next;
         }
-        if (i == res.parent.node.content.length)
+        if (i == res.parent.content.length)
             break;
-        cur = res.parent.node.content[i++];
+        cur = res.parent.content[i++];
     }
     if (!Intl.Segmenter)
         return GardSelection.undirectionalRange(start, end);
@@ -1188,21 +1188,33 @@ function asArray(value) {
     return value == null ? none$1 : Array.isArray(value) ? value : [value];
 }
 
-let nextID = 0;
-const none = [];
+let policy = null;
+function trustedHTML(html) {
+    let trustedTypes = typeof window == "object" && window.trustedTypes;
+    if (!trustedTypes)
+        return html;
+    if (!policy) {
+        if (policy = trustedTypes.defaultPolicy)
+            try {
+                return policy.createHTML(html);
+            }
+            catch { }
+        policy = trustedTypes.createPolicy("WordgardParser", { createHTML: (s) => s });
+    }
+    return policy.createHTML(html);
+}
 function readHTML(html) {
     if (typeof document != "object" || !document.implementation)
         throw new Error("Trying to parse an HTML string in a non-browser context.");
     let detachedDoc = document.implementation.createHTMLDocument("title");
-    let trustedTypes = window.trustedTypes;
-    if (trustedTypes) {
-        html = trustedTypes.createPolicy("detachedDocument", { createHTML: (s) => s }).createHTML(html);
-    }
     let elt = detachedDoc.createElement("div");
-    elt.innerHTML = html;
+    elt.innerHTML = trustedHTML(html);
     return elt;
 }
-function readDoc(schema, doc) {
+
+let nextID = 0;
+const none = [];
+function readDoc(schema, config, doc) {
     if (!doc)
         return schema.doc(schema.docTag.type.canBeEmpty ? [] : [
             schema.createAndFill(schema.defaultContentTag(schema.docTag.type))
@@ -1215,7 +1227,9 @@ function readDoc(schema, doc) {
         doc = readHTML(doc);
     let { nodeType } = doc;
     if (nodeType === 1 || nodeType === 11)
-        return parse(schema, doc);
+        return parse(schema, doc, {
+            ruleSet: getParseRules(config, schema)
+        });
     return schema.docFromJSON(doc);
 }
 class GardState {
@@ -1237,7 +1251,7 @@ class GardState {
             else
                 throw new SchemaError(`No document plot provided, unable to create schema`);
         }
-        let doc = readDoc(schema, spec.doc);
+        let doc = readDoc(schema, config, spec.doc);
         let selection = !spec.selection ? cursorAtStart({ doc, config })
             : typeof spec.selection == "function" ? spec.selection({ doc, config })
                 : spec.selection instanceof GardSelection ? spec.selection
@@ -1394,6 +1408,7 @@ class GardState {
     wordAt(pos, bias = 1) {
         return wordAt(this, pos, bias);
     }
+    get parseRules() { return this.field(parseRules, false); }
     static reconfigure = /*@__PURE__*/Transaction.Effect.define({ name: "reconfigure" });
     static appendConfig = /*@__PURE__*/Transaction.Effect.define({ name: "appendConfig" });
 }
@@ -1970,44 +1985,29 @@ GardSelection = /*@__PURE__*/(GardSelection => {GardSelection.selectionType = Ga
 }); return GardSelection})(GardSelection);
 Transaction = /*@__PURE__*/(Transaction => {Transaction.extender = GardState.Facet.define({ name: "extender" }); return Transaction})(Transaction);
 Transaction = /*@__PURE__*/(Transaction => {Transaction.appender = GardState.Facet.define({ name: "appender" }); return Transaction})(Transaction);
+function getParseRules(config, schema) {
+    let base = parse.Rule.Set.fromSchema(schema);
+    let add = config.staticFacet(GardState.parseRule);
+    return add.length ? parse.Rule.Set.of(base.rules.concat(add)) : base;
+}
+const parseRules = /*@__PURE__*/GardState.Field.Derived.define(state => {
+    return getParseRules(state.config, state.schema);
+});
+GardState = /*@__PURE__*/(GardState => {GardState.parseRule = GardState.Facet.define({ static: true, enables: parseRules }); return GardState})(GardState);
 
-function scanChanges(changes, doc, corrections) {
+function scanChanges(changes, docA, docB, corrections) {
     let buckets = [[], [], []], [childList, content, marks] = buckets;
     for (let c of corrections)
         buckets[c.event].push(c);
+    let newNode = childList.concat(content).concat(marks);
     let plan = [];
-    let queried = new Set, newNode = childList.concat(content);
-    let updateWalker, { schema } = doc;
-    let checkMarks = (node, pos, parent, index) => {
-        for (let correction of marks)
-            if (schema.matchNode(node.type, correction.query))
-                plan.push({ node: Pos.Node.create(parent, node, pos, index), correction });
-    };
-    if (marks.length)
-        updateWalker = {
-            enterPlot: checkMarks,
-            skip(node, pos, parent, index) {
-                if (node.isText && !parent.node.content.includes(node)) {
-                    for (let off = parent.start, i = 0;; i++) {
-                        let next = parent.node.content[i], end = off + next.length;
-                        if (end > pos) {
-                            node = next;
-                            pos = off;
-                            break;
-                        }
-                        off = end;
-                    }
-                    if (queried.has(pos))
-                        return;
-                    queried.add(pos);
-                }
-                checkMarks(node, pos, parent, index);
-            },
-            leavePlot() { }
-        };
+    let matchedContent = new Set, matchedChildList = new Set, inserted = new Set;
+    let { schema } = docB;
     let changeWalker = {
         enterPlot(node, pos, parent, index) {
-            queried.add(pos);
+            matchedContent.add(pos);
+            matchedChildList.add(pos);
+            inserted.add(pos);
             this.skip(node, pos, parent, index);
         },
         skip(node, pos, parent, index) {
@@ -2018,46 +2018,67 @@ function scanChanges(changes, doc, corrections) {
         },
         leavePlot() { }
     };
-    let pos = doc.resolve(0);
-    for (let i = 0, { sections } = changes; i < sections.length;) {
+    let markWalker = marks.length ? {
+        enterPlot(node, pos, parent, index) {
+            this.skip(node, pos, parent, index);
+        },
+        skip(node, pos, parent, index) {
+            for (let correction of marks)
+                if (schema.matchNode(node.type, correction.query))
+                    plan.push({ node: Pos.Node.create(parent, node, pos, index), correction });
+        },
+        leavePlot() { }
+    } : undefined;
+    let posA = docA.resolve(0), posB = docB.resolve(0);
+    for (let i = 0, { sections } = changes, offA = 0; i < sections.length;) {
         let len = sections[i++], ins = sections[i++];
-        if (ins == -1 || ins == -2 && !updateWalker) {
+        if (ins == -2) {
+            offA += len;
+            posB = posB.advance(len, markWalker);
+        }
+        else if (ins == -1) {
             if (i == sections.length)
                 break;
-            pos = pos.advance(len);
-        }
-        else if (ins == -2) {
-            while (i < sections.length && sections[i + 1] == -2) {
-                len += sections[i++];
-                i++;
-            }
-            pos = pos.walk(len, updateWalker);
+            offA += len;
+            posB = posB.advance(len);
         }
         else {
-            while (i < sections.length && sections[i + 1] >= 0) {
-                len += sections[i++];
-                ins += sections[i++];
-            }
-            let start = pos.pos, end = start + ins;
-            for (let checkChildList = childList.length > 0, parent = pos.parent;;) {
-                if (queried.has(parent.start - 1))
-                    break;
-                queried.add(parent.start - 1);
-                if (checkChildList) {
-                    for (let correction of childList)
-                        if (schema.matchNode(parent.node.type, correction.query))
+            if (content.length)
+                for (let { parent } = posB;; parent = parent.parent) {
+                    if (matchedContent.has(parent.start - 1))
+                        break;
+                    for (let correction of content)
+                        if (schema.matchNode(parent.type, correction.query))
                             plan.push({ node: parent, correction });
-                    if (start >= parent.start && end <= parent.end)
-                        checkChildList = false;
+                    matchedContent.add(parent.start - 1);
+                    if (!parent.parent)
+                        break;
                 }
-                for (let correction of content)
-                    if (schema.matchNode(parent.node.type, correction.query))
-                        plan.push({ node: parent, correction });
-                if (!parent.parent || !content.length && !checkChildList)
-                    break;
-                parent = parent.parent;
+            let endA = offA + len, endB = posB.pos + ins;
+            if (childList.length) {
+                if (posA.pos < offA)
+                    posA = posA.advance(offA - posA.pos);
+                let sawNew = false;
+                for (let parB = posB.parent, parA = posA.parent;; parB = parB.parent, parA = parA && parA.parent) {
+                    let pos = parB.start - 1;
+                    if (!matchedChildList.has(pos)) {
+                        for (let correction of childList)
+                            if (schema.matchNode(parB.type, correction.query))
+                                plan.push({ node: parB, correction });
+                        matchedChildList.add(pos);
+                    }
+                    if (inserted.has(pos))
+                        sawNew = true;
+                    if (!parB.parent)
+                        break;
+                    let inChildB = posB.pos > parB.start && endB < parB.end;
+                    let inChildA = !sawNew && parA && parA.type == parB.type && offA > parA.start && endA < parA.end;
+                    if (inChildA && inChildB)
+                        break;
+                }
             }
-            pos = pos.walk(ins, changeWalker);
+            offA = endA;
+            posB = posB.walk(ins, changeWalker);
         }
     }
     return plan;
@@ -2086,26 +2107,30 @@ class Correction {
             return null;
         let plan = planCache.get(tr);
         if (!plan)
-            planCache.set(tr, plan = scanChanges(tr.changes, tr.newDoc, tr.startState.facet(corrections)));
-        let changes = [];
+            planCache.set(tr, plan = scanChanges(tr.changes, tr.startState.doc, tr.newDoc, tr.startState.facet(corrections)));
+        let changes;
         for (let elt of plan)
             if (elt.correction == this) {
                 let change = this.correct(elt.node);
-                if (change)
-                    changes.push(change);
+                if (change) {
+                    let set = ChangeSet.create(tr.newDoc, change);
+                    changes = changes ? changes.merge(tr.newDoc, set) : set;
+                }
             }
-        return changes.length ? { changes, sequential: true } : null;
+        return changes ? { changes, sequential: true } : null;
     }
     scan(state) {
-        let changes = [];
+        let changes;
         state.doc.iterate((node, pos) => {
             if (state.schema.matchNode(node.type, this.query) && (this.event == 2 || node.isPlot)) {
                 let change = this.correct(state.doc.resolveNode(pos));
-                if (change)
-                    changes.push(change);
+                if (change) {
+                    let set = ChangeSet.create(state.doc, change);
+                    changes = changes ? changes.merge(state.doc, set) : set;
+                }
             }
         });
-        if (changes.length)
+        if (changes)
             return state.update({ changes });
         return null;
     }
@@ -2118,20 +2143,22 @@ class Correction {
     static onMarks(query, correct) {
         return new Correction(2, query, correct);
     }
-    static check(changes, doc, corrections) {
+    static check(changes, docA, docB, corrections) {
         if (!corrections.length || changes.empty)
             return null;
-        let plan = scanChanges(changes, doc, corrections), changed = [];
+        let plan = scanChanges(changes, docA, docB, corrections), changed = null;
         for (let c of corrections)
             for (let elt of plan)
                 if (elt.correction == c) {
                     let change = c.correct(elt.node);
-                    if (change)
-                        changed.push(change);
+                    if (change) {
+                        let set = ChangeSet.create(docB, change);
+                        changed = changed ? changed.merge(docB, set) : set;
+                    }
                 }
-        return changed.length ? ChangeSet.create(doc, changed) : null;
+        return changed;
     }
     toString() { return `Correction(${Node.queryToString(this.query)})`; }
 }
 
-export { BidiSpan, Correction, GardSelection, GardState, TextblockMap, Transaction };
+export { BidiSpan, Correction, GardSelection, GardState, TextblockMap, Transaction, trustedHTML };

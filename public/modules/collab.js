@@ -91,10 +91,11 @@ function collab(config = {}) {
             if (update.clientID == clientID) {
                 if (!nextUpdate)
                     throw new Error("Received unknown update with our client ID");
+                let prevDoc = syncedDoc;
                 syncedDoc = (openUpdate || haveRemote) ? nextUpdate.changes.apply(syncedDoc) : state.doc;
                 mismatch: if (!nextUpdate.changes.eq(update.changes)) {
                     if (haveRemote && nextUpdate && corrections.length) {
-                        let correct = Correction.check(nextUpdate.changes, syncedDoc, corrections);
+                        let correct = Correction.check(nextUpdate.changes, prevDoc, syncedDoc, corrections);
                         if (correct && nextUpdate.changes.compose(correct).eq(update.changes)) {
                             if (openUpdate)
                                 [openUpdate, changes] = mapOpenUpdate(openUpdate, syncedDoc, correct, changes);
@@ -133,10 +134,10 @@ function collab(config = {}) {
             version++;
         }
         if (haveRemote && corrections.length) {
-            let base = syncedDoc;
+            let base = syncedDoc, prev = base;
             if (nextUpdate) {
                 base = nextUpdate.changes.apply(base);
-                let correct = Correction.check(nextUpdate.changes, base, corrections);
+                let correct = Correction.check(nextUpdate.changes, prev, base, corrections);
                 if (correct) {
                     nextUpdate = addUpdate(nextUpdate, correct);
                     if (openUpdate) {
@@ -150,7 +151,7 @@ function collab(config = {}) {
             }
             if (openUpdate) {
                 base = openUpdate.changes.apply(base);
-                let correct = Correction.check(openUpdate.changes, base, corrections);
+                let correct = Correction.check(openUpdate.changes, prev, base, corrections);
                 if (correct) {
                     openUpdate = addUpdate(openUpdate, correct);
                     changes = changes.compose(correct);
@@ -206,7 +207,9 @@ function collab(config = {}) {
             version++;
         }
         if (corrections && corrections.length) {
-            let corrected = Correction.check(changes, changes.apply(over[over.length - 1].doc), corrections);
+            let last = over[over.length - 1];
+            let prev = last.changes.apply(last.doc);
+            let corrected = Correction.check(changes, prev, changes.apply(prev), corrections);
             if (corrected) {
                 changes = changes.compose(corrected);
                 if (effects)

@@ -1,5 +1,5 @@
-import { GardState, GardSelection, TextblockMap, BidiSpan, Transaction } from 'wordgard/state';
-import { Attributes, Elt, Node, Mark, Leaf, parse, Slice, Plot, serialize, Pos, ChangeSet, ValidationError } from 'wordgard/doc';
+import { GardState, GardSelection, TextblockMap, BidiSpan, trustedHTML, Transaction } from 'wordgard/state';
+import { Attributes, Elt, Node, Mark, Pos, Leaf, parse, Slice, Plot, serialize, ChangeSet, ValidationError } from 'wordgard/doc';
 import { StyleModule } from 'style-mod';
 import { findClusterBreak } from '@marijn/find-cluster-break';
 import { findAbove, PointSet, RangeSet } from 'wordgard/set';
@@ -594,11 +594,13 @@ class SpanIterator {
     point = null;
     pointSource = null;
     done = false;
-    constructor(ranges, points, start, end) {
+    constructor(ranges, points, start, end, inclusive) {
         this.ranges = ranges;
         this.points = points;
         this.end = end;
         this.from = this.to = start;
+        ranges.goto(start);
+        points.goto(start, inclusive ? -1e9 : 1000000000);
     }
     next() {
         if (this.done)
@@ -732,13 +734,11 @@ class DecoIterator {
         return wrappers;
     }
     walk(from, inclusiveStart, to, walker) {
-        this.rangeCursor.goto(from);
-        this.pointCursor.goto(from, inclusiveStart ? -1e9 : 1000000000);
-        let iter = new SpanIterator(this.rangeCursor, this.pointCursor, from, to);
+        let iter = new SpanIterator(this.rangeCursor, this.pointCursor, from, to, inclusiveStart);
         let pos = this.pos.advance(from - this.pos.pos), started = inclusiveStart;
         let atomParent;
         for (let p = pos.parent; p; p = p.parent)
-            if (!p.node.isDoc && (this.state.isAtom(p.node.type) || this.hasAtomShape(p.before)))
+            if (!p.node.isDoc && (this.state.isAtom(p.type) || this.hasAtomShape(p.before)))
                 atomParent = p;
         let pendingDeco = [], pendingPos = -1;
         let pendingShape = null, pendingShapeSet = null;
@@ -758,7 +758,7 @@ class DecoIterator {
                 walker.node(node, shape, this.nodeWrappers(node.tag, iter.active, true), undefined);
                 this.widgets(node.tag, 1, walker);
             },
-            enterPlot: (node, pos) => {
+            enterPlot: (node, pos, parent, index) => {
                 if (started)
                     this.widgets(node.tag, 0, walker);
                 else
@@ -771,12 +771,14 @@ class DecoIterator {
                 let atom = !shape.hasContent;
                 if (atom) {
                     walker.node(node, shape, wrappers, pos + node.length > to ? to - pos : undefined);
+                    if (pos + node.length > to)
+                        atomParent = Pos.Plot.create(parent, node, pos, index);
+                    return false;
                 }
                 else {
                     walker.enter(node, shape, wrappers);
                     this.widgets(node.tag, 2, walker);
                 }
-                return !atom;
             },
             leavePlot: tag => {
                 if (started && !atomParent)
@@ -792,7 +794,7 @@ class DecoIterator {
             if (before)
                 this.widgets(before.tag, 1, walker);
             else
-                this.widgets(pos.parent.node.tag, 2, walker);
+                this.widgets(pos.parent.tag, 2, walker);
         }
         for (; !iter.next().done;) {
             if (atomParent) {
@@ -800,7 +802,7 @@ class DecoIterator {
                 walker.nodePart(atomParent.node, end - pos.pos, done);
                 pos = pos.advance(end - pos.pos);
                 if (done) {
-                    this.widgets(atomParent.node.tag, 1, walker);
+                    this.widgets(atomParent.tag, 1, walker);
                     atomParent = undefined;
                 }
                 while (iter.point && iter.from < end)
@@ -829,6 +831,10 @@ class DecoIterator {
             }
             else {
                 pos = pos.walk(iter.to - iter.from, wrap);
+                if (pos.pos > iter.to) {                    if (pos.pos > to)
+                        break;
+                    iter = new SpanIterator(this.rangeCursor, this.pointCursor, pos.pos, to, true);
+                }
             }
         }
         if (pos.pos < to)
@@ -841,9 +847,9 @@ class DecoIterator {
             if (after)
                 this.widgets(after.tag, 0, walker);
             else
-                this.widgets(pos.parent.node.tag, 3, walker);
+                this.widgets(pos.parent.tag, 3, walker);
         }
-        this.pos = pos;
+        this.pos = pos.pos > to ? this.state.doc.resolve(to) : pos;
     }
     tagShape(tag, active, fromPoint) {
         let shape = fromPoint ? fromPoint.shape : this.tagShapes.get(tag.type)?.(tag) ?? baseTagShape(tag);
@@ -1482,6 +1488,7 @@ class CompositeTile extends Tile {
                 return CoordPos.create(this.posBeforeChild(child, start), y > (lastBot + rect.top) / 2 ? 1 : -1);
             if (rect.bottom >= y)
                 return child.posAtCoordsInner(this.posBeforeChild(child, start) + child.boundary, state, x, y, textblock, 1);
+            lastBot = rect.bottom;
         }
         return CoordPos.create(start + this.length - 2 * this.boundary, -1);
     }
@@ -2815,7 +2822,7 @@ function isOpen(elt) {
 }
 function readClipboard(state, html, text, targetContext, plain) {
     let slice;
-    if (text && (targetContext.parent.node.type.hasRole(Node.Role.Code) || !html || plain)) {
+    if (text && (targetContext.parent.type.hasRole(Node.Role.Code) || !html || plain)) {
         for (let filter of state.facet(clipboardInputTextFilter))
             text = filter(text, state);
         slice = readClipboardText(state, text, targetContext, plain);
@@ -2832,7 +2839,8 @@ function readClipboard(state, html, text, targetContext, plain) {
         let fromWordgard = dom.querySelector("[wg-content=true]");
         slice = parse.slice(state.schema, dom, {
             collapseWhiteSpace: !fromWordgard,
-            isOpen: fromWordgard ? isOpen : (e, tag) => tag.type.isolating ? "" : "start end"
+            isOpen: fromWordgard ? isOpen : (e, tag) => tag.type.isolating ? "" : "start end",
+            ruleSet: state.parseRules
         });
     }
     for (let filter of state.facet(clipboardInputFilter))
@@ -2847,13 +2855,13 @@ function readClipboardText(state, text, context, plain) {
                 return slice;
         }
     let marks = plain ? [] : context.marks();
-    if (context.parent.node.type.hasRole(Node.Role.Code))
+    if (context.parent.type.hasRole(Node.Role.Code))
         return Slice.of([Leaf.text(text.replace(/\r?\n|\r/g, "\n"), marks)]);
     let lines = text.split(/(?:\r\n?|\n)+/);
     let content = lines[0] ? [Leaf.text(lines[0], marks)] : [];
     if (lines.length == 1)
         return Slice.of(content);
-    let parent = (context.parent.node.inlineContent ? context.parent.parent || context.parent : context.parent).node.tag;
+    let parent = (context.parent.node.inlineContent ? context.parent.parent || context.parent : context.parent).tag;
     let wrapping = state.schema.findWrapping(parent.type, Leaf.Text);
     if (!wrapping || !wrapping.length)
         return Slice.of([Leaf.text(text.replace(/\r?\n|\r/g, " "), marks)]);
@@ -2882,21 +2890,20 @@ let _detachedDoc = null;
 function detachedDoc() {
     return _detachedDoc || (_detachedDoc = document.implementation.createHTMLDocument("title"));
 }
-function maybeWrapTrusted(html) {
-    let trustedTypes = window.trustedTypes;
-    if (!trustedTypes)
-        return html;
-    return trustedTypes.createPolicy("detachedDocument", { createHTML: (s) => s }).createHTML(html);
-}
 function readHTML(html) {
-    let metas = /^(\s*<meta [^>]*>)*/.exec(html);
+    let metas = /^(\s*<meta [^>]*>)*/i.exec(html), m;
     if (metas)
         html = html.slice(metas[0].length);
+    while (m = /<(?:html|body|\/head)\b[^>]*>\n?/.exec(html))
+        html = html.slice(m.index + m[0].length);
+    let suffix = /\n?<\/(?:html|body)>/.exec(html);
+    if (suffix)
+        html = html.slice(0, suffix.index);
     let elt = detachedDoc().createElement("div");
     let firstTag = /<([a-z][^>\s]+)/i.exec(html), wrap;
     if (wrap = firstTag && wrapMap[firstTag[1].toLowerCase()])
         html = wrap.map(n => "<" + n + ">").join("") + html + wrap.map(n => "</" + n + ">").reverse().join("");
-    elt.innerHTML = maybeWrapTrusted(html);
+    elt.innerHTML = trustedHTML(html);
     if (wrap)
         for (let i = 0; i < wrap.length; i++)
             elt = elt.querySelector(wrap[i]) || elt;
@@ -3178,7 +3185,7 @@ function rangeForClick(wg, pos, type) {
         if (target && target.type.isSelectable && wg.state.isAtom(target.type))
             return GardSelection.node(pos.target, target);
     }
-    if (type == 1) {        return GardSelection.near(wg.state, pos.pos, pos.side);
+    if (type == 1) {        return GardSelection.near(wg.state, pos.pos, pos.side, pos.side);
     }
     else if (type == 2) {        return wg.state.wordAt(pos.pos, pos.side) || GardSelection.near(wg.state, pos.pos, pos.side);
     }
@@ -3240,8 +3247,8 @@ function moveVertically(wg, start, forward, distance = 0, selectNode = false) {
 function findTargetVertically(wg, from, forward, x, allowNode) {
     let { parent, index, pos } = wg.state.doc.resolve(from), entering = false;
     for (;;) {
-        if ((forward ? index == parent.node.content.length : !index) ||
-            parent.node.type.orientation == "row" && !entering) {
+        if ((forward ? index == parent.content.length : !index) ||
+            parent.type.orientation == "row" && !entering) {
             if (!parent.parent)
                 return null;
             index = parent.index + (forward ? 1 : 0);
@@ -3250,7 +3257,7 @@ function findTargetVertically(wg, from, forward, x, allowNode) {
             entering = false;
         }
         else {
-            let next = parent.node.content[index - (forward ? 0 : 1)];
+            let next = parent.content[index - (forward ? 0 : 1)];
             let nextPos = pos - (forward ? 0 : next.length);
             if (next.isLeaf || wg.state.isAtom(next.type)) {
                 if (allowNode && next.type.isSelectable && wg.state.isAtom(next.type))
@@ -4021,7 +4028,8 @@ class InputState {
                         ? !isSingleChar(this.domDoc, data.domRange.from, data.domRange.to) ||
                             sel.head != (type == "deleteContentBackward" ? range.to : range.from)
                         : sel.from != range.from || sel.to != range.to)))) {
-            wg.dispatch({ changes: { from: range.from, to: range.to, fit: true }, userEvent: "delete" });
+            if (!wg.state.readOnly)
+                wg.dispatch({ changes: { from: range.from, to: range.to, fit: [] }, userEvent: "delete" });
         }
         else if (command) {
             Command.dispatch(wg, command);
@@ -4033,16 +4041,17 @@ class InputState {
         }
         else if (type == "insertFromPaste") {
             let transfer = event.dataTransfer;
-            doPaste(wg, getHTML(transfer), getText(transfer), this.unflushedSelection ? wg.state.selection : range, null);
+            if (!wg.state.readOnly)
+                doPaste(wg, getHTML(transfer), getText(transfer), this.unflushedSelection ? wg.state.selection : range, null, wg.inputState.shiftKey);
         }
         else if ((type == "insertReplacementText" || type == "insertFromYank")) {
             let transfer = event.dataTransfer;
             let read = readClipboard(wg.state, getHTML(transfer), getText(transfer), wg.state.sel.head, true);
             let { from, to } = this.unflushedSelection ? wg.state.selection : range;
             let sel = wg.state.selection, touchesSel = from <= sel.to && to >= sel.from;
-            if (read)
+            if (read && !wg.state.readOnly)
                 wg.dispatch({
-                    changes: { from, to, insert: read, fit: true },
+                    changes: { from, to, fit: read },
                     selection: touchesSel ? (cx, changes) => {
                         return GardSelection.near(cx, changes.mapPos(to, 1), -1);
                     } : undefined,
@@ -4223,21 +4232,21 @@ function computeHandlers(state) {
         record(type).observers.push(baseObservers[type]);
     return result;
 }
-function doPaste(wg, html, text, targetRange, event) {
+function doPaste(wg, html, text, targetRange, event, plain) {
     let { from, to } = targetRange || wg.state.selection;
-    let slice = readClipboard(wg.state, html, text, wg.state.doc.resolve(from), wg.inputState.shiftKey);
+    let slice = readClipboard(wg.state, html, text, wg.state.doc.resolve(from), plain);
     if (!targetRange) {
         if (!event) {
             event = new ClipboardEvent("paste", { clipboardData: new DataTransfer });
             event.clipboardData.setData("text/html", html);
             event.clipboardData.setData("text/plain", text);
         }
-        if (wg.state.facet(pasteHandler).some(h => h(wg, event, slice || Slice.empty, text, html)))
+        if (wg.state.facet(pasteHandler).some(h => h(wg, event, slice || Slice.empty, html, text)))
             return;
     }
     if (slice) {
         wg.dispatch({
-            changes: { correct: { from, to, insert: slice, fit: true }, local: true },
+            changes: { from, to, fit: slice },
             selection: targetRange ? undefined : (cx, changes) => GardSelection.near(cx, changes.mapPos(to, 1), -1),
             userEvent: "input.paste",
             scrollIntoView: !targetRange
@@ -4444,7 +4453,7 @@ function copy(wg, event) {
         writeClipboard(state, slice, event.clipboardData);
         if (event.type == "cut" && !state.readOnly)
             wg.dispatch({
-                changes: state.selection.ranges.map(r => ({ from: r.from, to: r.to, fit: true })),
+                changes: state.selection.replaceWith([]),
                 selection: (cx, changes) => GardSelection.near(cx, changes.mapPos(state.selection.from, -1)),
                 scrollIntoView: true,
                 userEvent: "delete.cut"
@@ -4493,7 +4502,7 @@ function inlineBoundNear(pos) {
     if (inText || !parent.node.inlineContent)
         return false;
     return (index ? parent.node.content[index - 1].isPlot : parent.node.isInline) ||
-        (index < parent.node.content.length ? parent.node.content[index].isPlot : parent.node.isInline);
+        (index < parent.content.length ? parent.content[index].isPlot : parent.node.isInline);
 }
 function inEditableDOM(wg, node) {
     if (!node)
@@ -4587,9 +4596,9 @@ const baseHandlers = {
     cut: copy,
     paste(wg, event) {
         let data = event.clipboardData;
-        if (!data)
+        if (!data || wg.state.readOnly)
             return false;
-        doPaste(wg, getHTML(data), getText(data), null, event);
+        doPaste(wg, getHTML(data), getText(data), null, event, wg.inputState.shiftKey);
         return true;
     },
     drop(wg, event) {
@@ -4602,10 +4611,10 @@ const baseHandlers = {
         let dropPos = wg.posAtCoords({ x: event.clientX, y: event.clientY }).pos;
         let { draggedContent } = wg.inputState;
         let del = draggedContent && dragMovesSelection(wg, event)
-            ? { correct: { from: draggedContent.from, to: draggedContent.to }, local: true } : null;
-        if (wg.state.facet(dropHandler).some(f => f(wg, event, dropPos, del ? del.correct : null, slice)))
+            ? { from: draggedContent.from, to: draggedContent.to, fit: [] } : null;
+        if (wg.state.facet(dropHandler).some(f => f(wg, event, dropPos, del, slice)))
             return true;
-        let ins = { correct: { from: dropPos, insert: slice, fit: true }, local: true };
+        let ins = { from: dropPos, fit: slice };
         let changes = ChangeSet.create(wg.state.doc, del ? [del, ins] : ins);
         wg.focus();
         wg.dispatch({
@@ -4915,7 +4924,7 @@ function getCursorInfo(wg, plugin, cont) {
     }
     let finish = (style, vertRect) => {
         if (style && style.height != null && (!plugin.cached || plugin.cached.style != style))
-            plugin.cached = { style, marks, parent: sel.head.parent.node.tag };
+            plugin.cached = { style, marks, parent: sel.head.parent.tag };
         let height = style.height ?? rect.height;
         let bot = rect.bottom;
         if (vertRect && vertOverlap(vertRect, rect)) {
@@ -4942,7 +4951,7 @@ function getCursorInfo(wg, plugin, cont) {
             return finish(CursorStyle.read(ref.dom, rect.height), rect);
     }
     let pos = sel.head.parent.start, foundRect, foundNode;
-    scan: for (let sibling of sel.head.parent.node.content) {
+    scan: for (let sibling of sel.head.parent.content) {
         if (sibling.isText && Mark.sameSet(sibling.marks, marks)) {
             let { tile } = wg.docTile.resolve(pos, 1);
             if (tile instanceof TextTile) {
@@ -4963,7 +4972,7 @@ function getCursorInfo(wg, plugin, cont) {
         let parent = wg.docTile.resolve(pos, -1);
         return finish(CursorStyle.read(parent.dom, null, false));
     }
-    if (plugin.cached && Mark.sameSet(plugin.cached.marks, marks) && plugin.cached.parent.eq(sel.head.parent.node.tag))
+    if (plugin.cached && Mark.sameSet(plugin.cached.marks, marks) && plugin.cached.parent.eq(sel.head.parent.tag))
         return finish(plugin.cached.style);
     let target = sel.head.parent.node.isDoc ? wg.contentDOM : wg.nodeDOM(sel.head.parent.before);
     wg.scheduleDOMWrite(() => {
@@ -5195,15 +5204,14 @@ class Wordgard {
     updatePlugins(update) {
         let specs = update.state.facet(editorPlugin);
         let configChange = specs != update.startState.facet(editorPlugin);
+        let newPlugins;
         if (configChange) {
-            let newPlugins = [];
+            newPlugins = [];
             for (let spec of [cursorPlugin, ...specs]) {
                 let found = this.plugins.findIndex(p => p.spec == spec);
                 if (found < 0) {
                     let plugin = new PluginInstance(spec);
                     newPlugins.push(plugin);
-                    if (this.connected)
-                        plugin.connect(this);
                 }
                 else {
                     let plugin = this.plugins[found];
@@ -5221,8 +5229,11 @@ class Wordgard {
             for (let p of this.plugins)
                 p.mustUpdate = update;
         }
-        for (let i = 0; i < this.plugins.length; i++)
-            this.plugins[i].update(this);
+        for (let plugin of this.plugins)
+            plugin.update(this);
+        if (newPlugins && this.connected)
+            for (let plugin of newPlugins)
+                plugin.connect(this);
         if (update.state.facet(eventHandler) != update.startState.facet(eventHandler))
             this.inputState.ensureHandlers(update.state);
     }
@@ -5384,7 +5395,7 @@ class Wordgard {
     static clipboardTextParser = clipboardTextParser;
     static clipboardInputTextFilter = clipboardInputTextFilter;
     static pasteHandler = pasteHandler;
-    paste(html, text) { doPaste(this, html, text || "", null, null); }
+    paste(html, text, plain = false) { doPaste(this, html, text || "", null, null, plain); }
     static dropHandler = dropHandler;
     static isFocusChange = isFocusChange;
     static styleModule = /*@__PURE__*/GardState.Facet.define({ name: "styleModule" });
@@ -6767,7 +6778,7 @@ function update(config, create, source, deco, tr) {
     tr.changes.iterChangedRanges((fromA, toA, fromB, toB) => {
         addRange(updateRanges, fromB, toB);
         for (let scan = tr.startState.doc.resolve(toA).parent; scan; scan = scan.parent) {
-            if (doc.schema.matchNode(scan.node.type, config.type) && scan.before >= fromA)
+            if (doc.schema.matchNode(scan.type, config.type) && scan.before >= fromA)
                 addRange(updateRanges, fromB, tr.changes.mapPos(scan.after, 1));
         }
         doc.iterate(fromB, toB, (node, pos) => {
@@ -7555,13 +7566,13 @@ class InputRule {
             apply: (state, match) => {
                 let wrapper = typeof tag == "function" ? tag(match) : tag;
                 let { from, to } = match[0];
-                let changes = [{ from: from.pos, to: to.pos }];
+                let changes = [{ from: from.pos, to: to.pos, fit: [] }];
                 let range = findWrappable(from, from, wrapper);
                 if (!range)
                     return null;
                 changes.push(wrapBlockRange(range, wrapper));
                 return autoJoinBlocks(state, {
-                    changes,
+                    changes: { merge: changes },
                     annotations: history.isolate.of(true)
                 });
             },
@@ -7575,7 +7586,7 @@ class InputRule {
                 let { from, to } = match[0];
                 let block = typeof tag == "function" ? tag(match) : tag;
                 let outer = from.parent.parent;
-                if (!outer || !state.schema.canContain(outer.node.type, block.type))
+                if (!outer || !state.schema.canContain(outer.type, block.type))
                     return null;
                 return {
                     changes: [{ from: from.pos - 1, to: to.pos, insert: [block] }],
@@ -7637,7 +7648,7 @@ function applyInputRules(trs, state) {
     let map = state.textblockMap(block);
     let curIndex = map.toIndex(cursor.pos), textBefore = map.text.slice(0, curIndex), textAfter;
     rules: for (let rule of state.facet(inputRule)) {
-        if (!rule.inCode && block.node.type.hasRole(Node.Role.Code))
+        if (!rule.inCode && block.type.hasRole(Node.Role.Code))
             continue;
         let match = rule.expr.exec(textBefore);
         if (!match || rule.lookahead && !rule.lookahead.test(textAfter ?? (textAfter = map.text.slice(curIndex))))
@@ -7657,7 +7668,7 @@ function applyInputRules(trs, state) {
                     parent = from.parent.before;
                 if (parent != from.parent.before || parent != to.parent.before)
                     continue rules;
-                if (!rule.inCode && from.parent.node.type.hasRole(Node.Role.Code))
+                if (!rule.inCode && from.parent.type.hasRole(Node.Role.Code))
                     continue rules;
                 docMatch.push({ from, to, text });
             }

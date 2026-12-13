@@ -848,15 +848,15 @@ class Pos {
         return distance ? advancePos(distance, this.parent, this.pos, this.index, this.inText, walk, true) : this;
     }
     get nodeAfter() {
-        if (this.index == this.parent.node.content.length)
+        if (this.index == this.parent.content.length)
             return null;
-        let node = this.parent.node.content[this.index];
+        let node = this.parent.content[this.index];
         return this.inText ? node.sliceText(this.inText) : node;
     }
     get nodeBefore() {
         if (this.inText)
-            return this.parent.node.content[this.index].sliceText(0, this.inText);
-        return this.index ? this.parent.node.content[this.index - 1] : null;
+            return this.parent.content[this.index].sliceText(0, this.inText);
+        return this.index ? this.parent.content[this.index - 1] : null;
     }
     get textblockParent() {
         for (let p = this.parent;; p = p.parent) {
@@ -889,7 +889,7 @@ class Pos {
         if (this.inText)
             return false;
         for (let p = this.parent, index = this.index;; index = p.index + 1, p = p.parent) {
-            if (!p || index < p.node.content.length)
+            if (!p || index < p.content.length)
                 return false;
             if (p.pos == parent.pos)
                 return true;
@@ -898,7 +898,7 @@ class Pos {
     get doc() { return this.parent.doc; }
     marks(across) {
         if (this.inText && (!across || across.pos == this.pos))
-            return this.parent.node.content[this.index].tag.marks;
+            return this.parent.content[this.index].tag.marks;
         let [from, to] = !across ? [this, this] : across.pos > this.pos ? [this, across] : [across, this];
         if (!from.parent.node.inlineContent || !to.parent.node.inlineContent)
             return Mark.none;
@@ -970,11 +970,23 @@ class Pos {
                 throw new RangeError("Accessing `after` on the top level node");
             return this.pos + this.node.length;
         }
+        get posBefore() {
+            return Pos.create(this.parent, this.before, this.index, 0);
+        }
+        get posAfter() {
+            return Pos.create(this.parent, this.after, this.index + 1, 0);
+        }
         get depth() {
             let d = 0;
             for (let n = this; n.parent; n = n.parent)
                 d++;
             return d;
+        }
+        nthParent(n) {
+            let { parent } = this;
+            for (let i = 0; i < n && parent; i++)
+                parent = parent.parent;
+            return parent;
         }
         get doc() {
             let n = this;
@@ -985,9 +997,11 @@ class Pos {
             return n.node;
         }
         get isFirst() { return !this.parent || this.index == 0; }
-        get isLast() { return !this.parent || this.index == this.parent.node.content.length - 1; }
-        get nextSibling() { return this.isLast ? null : this.parent.node.content[this.index + 1]; }
-        get previousSibling() { return this.isFirst ? null : this.parent.node.content[this.index - 1]; }
+        get isLast() { return !this.parent || this.index == this.parent.content.length - 1; }
+        get nextSibling() { return this.isLast ? null : this.parent.content[this.index + 1]; }
+        get previousSibling() { return this.isFirst ? null : this.parent.content[this.index - 1]; }
+        get tag() { return this.node.tag; }
+        get type() { return this.node.type; }
     }
     Pos.Node = Node;
     class Plot extends Pos.Node {
@@ -999,6 +1013,15 @@ class Pos {
         }
         get start() { return this.pos + 1; }
         get end() { return this.pos + 1 + this.node.contentLength; }
+        get posAtStart() {
+            return Pos.create(this, this.start, 0, 0);
+        }
+        get posAtEnd() {
+            return Pos.create(this, this.end, this.node.content.length, 0);
+        }
+        get tag() { return this.node.tag; }
+        get type() { return this.node.type; }
+        get content() { return this.node.content; }
     }
     Pos.Plot = Plot;
 ;return Pos})(Pos);
@@ -1053,7 +1076,7 @@ function advancePos(distance, parent, pos, index, inText, walk, full = false) {
                 if (walk) {
                     if (!enter)
                         walk.skip(next, pos, parent, index);
-                    else if (walk.enterPlot(next, pos, parent, index) === false && target >= end)
+                    else if (walk.enterPlot(next, pos, parent, index) === false)
                         enter = false;
                 }
                 if (enter) {
@@ -1522,7 +1545,7 @@ class Plot {
             for (let { parent } = this.resolve(pos), context = [];;) {
                 if (!parent.parent || maxDepth != null && context.length == maxDepth)
                     return context;
-                context.push(parent.node.tag);
+                context.push(parent.tag);
                 parent = parent.parent;
             }
         }
@@ -1694,6 +1717,8 @@ class Schema {
         return q.some(q => this.matchNode(node, q));
     }
     markAllowed(mark, node) {
+        if (node == Leaf.Text && !mark.spanning)
+            return false;
         let target = this.markTarget.get(mark);
         return target ? this.matchNode(node, target) : false;
     }
@@ -1708,7 +1733,7 @@ class Schema {
             return to;
         let marks = to.marks;
         for (let mark of from.marks)
-            if (this.markAllowed(mark.type, to.type) && (mark.type.set || !mark.isInSet(marks))) {
+            if (this.markAllowed(mark.type, to.type) && (mark.type.set || !mark.type.isInSet(marks))) {
                 let { keepOnTypeChange } = mark.type.spec;
                 if (keepOnTypeChange && (keepOnTypeChange === true || keepOnTypeChange(from, to)))
                     marks = mark.addToSet(marks);
@@ -2023,61 +2048,46 @@ class Builder {
         return this.schema.doc(this.stack.children);
     }
 }
-class SetMark {
-    mark;
-    constructor(mark) {
-        this.mark = mark;
-    }
-    get type() { return this.mark.type; }
-    get tag() { return 0; }
-    eq(other) { return other.tag == 0 && other.mark.eq(this.mark); }
-    apply(marks) { return this.mark.addToSet(marks); }
-    toString() { return "+" + this.mark; }
+const Clear = {};
+function cmpValue(a, b) {
+    return a === Clear || b === Clear ? a === b : compareDeep(a, b);
 }
-class RemoveMark {
+class Modification {
     type;
-    constructor(type) {
-        this.type = type;
-    }
-    get tag() { return 1; }
-    eq(other) { return other.tag == 1 && other.type == this.type; }
-    apply(marks) { return this.type.removeFromSet(marks); }
-    toString() { return "-" + this.type.name; }
-}
-class UpdateMark {
-    type;
-    plus;
-    minus;
+    rem;
+    add;
     constructor(type, 
-    plus, minus) {
+    rem, add) {
         this.type = type;
-        this.plus = plus;
-        this.minus = minus;
+        this.rem = rem;
+        this.add = add;
     }
-    get tag() { return 2; }
     eq(other) {
-        return other.tag == 2 && other.type == this.type &&
-            compareDeep(this.plus, other.plus) && compareDeep(this.minus, other.minus);
+        return other.type == this.type &&
+            cmpValue(this.add, other.add) && cmpValue(this.rem, other.rem);
     }
     apply(marks) {
-        if (this.minus.length)
-            marks = this.type.of(this.minus).removeFromSet(marks);
-        if (this.plus.length)
-            marks = this.type.of(this.plus).addToSet(marks);
-        return marks;
+        if (this.type.set) {
+            if (this.rem.length)
+                marks = this.type.of(this.rem).removeFromSet(marks);
+            if (this.add.length)
+                marks = this.type.of(this.add).addToSet(marks);
+            return marks;
+        }
+        else {
+            return this.add === Clear ? this.type.of(this.rem).removeFromSet(marks) : this.type.of(this.add).addToSet(marks);
+        }
     }
-    toString() { return (this.plus.length ? `+${this.plus}` : "") + (this.minus.length ? `-${this.minus}` : ""); }
+    toString() {
+        return ((this.type.set ? this.add.length : this.add !== Clear) ? `+${this.type.of(this.add)}` : "") +
+            ((this.type.set ? this.rem.length : this.rem != Clear) ? `-${this.type.of(this.rem)}` : "");
+    }
 }
 function applyModifications(modifications, marks, type) {
     return modifications.reduce((marks, mod) => mod.apply(marks), marks);
 }
-function invertModifications(mods, marks) {
-    return mods.map(mod => {
-        if (mod.tag == 2)
-            return new UpdateMark(mod.type, mod.minus, mod.plus);
-        let known = mod.type.isInSet(marks);
-        return known ? new SetMark(known) : new RemoveMark(mod.type);
-    });
+function invertModifications(mods) {
+    return mods.map(mod => new Modification(mod.type, mod.add, mod.rem));
 }
 function combineModifications(a, b) {
     if (!a)
@@ -2089,23 +2099,27 @@ function combineModifications(a, b) {
         let match = result.findIndex(m => m.type == mod.type);
         if (match < 0) {
             result.push(mod);
+            continue;
         }
-        else if (mod.tag == 2) {
-            let other = result[match], set = mod.type.set;
-            let plus = addSet(mod.plus, other.plus, set);
-            let minus = addSet(mod.minus, other.minus, set);
+        let other = result[match], { set } = mod.type;
+        if (set) {
+            let plus = addSet(mod.add, other.add, set);
+            let minus = addSet(mod.rem, other.rem, set);
             let shared = plus.filter(p => minus.some(m => set(p, m) == 0));
             if (shared.length) {
                 plus = subtractSet(plus, shared, set);
                 minus = subtractSet(minus, shared, set);
             }
             if (plus.length || minus.length)
-                result[match] = new UpdateMark(mod.type, plus, minus);
+                result[match] = new Modification(mod.type, minus, plus);
             else
                 result.splice(match, 1);
         }
         else {
-            result[match] = mod;
+            if (other.rem === Clear && mod.add === Clear)
+                result.splice(match, 1);
+            else if (compareDeep(mod.rem, other.add))
+                result[match] = new Modification(mod.type, other.rem, mod.add);
         }
     }
     return result.length ? result : null;
@@ -2115,15 +2129,18 @@ function transformModifications(mods, over) {
         return mods;
     let result = [];
     for (let mod of mods) {
-        let match = over.find(m => m.type == mod.type);
-        if (!match) {
+        let other = over.find(m => m.type == mod.type), { set } = mod.type;
+        if (!other) {
             result.push(mod);
         }
-        else if (mod.tag == 2 && match.tag == 2) {
-            let plus = subtractSet(subtractSet(mod.plus, match.plus, mod.type.set), match.minus, mod.type.set);
-            let minus = subtractSet(subtractSet(mod.minus, match.plus, mod.type.set), match.minus, mod.type.set);
+        else if (set) {
+            let plus = subtractSet(subtractSet(mod.add, other.add, set), other.rem, set);
+            let minus = subtractSet(subtractSet(mod.rem, other.add, set), other.rem, set);
             if (plus.length || minus.length)
-                result.push(new UpdateMark(mod.type, plus, minus));
+                result.push(new Modification(mod.type, minus, plus));
+        }
+        else if (mod.add !== Clear && other.add === Clear && !compareDeep(mod.add, other.rem)) {
+            result.push(mod);
         }
     }
     return result.length ? result : null;
@@ -2150,32 +2167,18 @@ function applyModsToSlice(tokens, mods) {
     return content;
 }
 function modificationToJSON(m) {
-    if (m.tag == 0)
-        return { set: m.type.name, value: m.mark.value };
-    if (m.tag == 1)
-        return { remove: m.type.name };
-    let result = { modify: m.type.name };
-    if (m.plus.length)
-        result.plus = m.plus;
-    if (m.minus.length)
-        result.minus = m.minus;
-    return result;
+    let json = { mark: m.type.name };
+    if (m.type.set ? m.rem.length : m.rem !== Clear)
+        json.rem = m.rem;
+    if (m.type.set ? m.add.length : m.add !== Clear)
+        json.add = m.add;
+    return json;
 }
 function modificationFromJSON(schema, json) {
-    let { set, remove, modify } = json, markName = set || remove || modify;
-    if (typeof markName != "string")
+    let { mark } = json, type;
+    if (typeof mark != "string" || !(type = schema.getMark(mark)))
         throw new ValidationError("Invalid modification JSON");
-    let mark = schema.getMark(markName);
-    if (!mark)
-        throw new ValidationError(`Unknown mark ${mark}`);
-    if (set)
-        return new SetMark(mark.of(validate(mark.spec.validate, json.value)));
-    if (remove)
-        return new RemoveMark(mark);
-    let { plus, minus } = json;
-    if (!mark.set || plus && !Array.isArray(plus) || minus && !Array.isArray(minus))
-        throw new ValidationError("Invalid modification JSON");
-    return new UpdateMark(mark, plus ? validate(mark.spec.validate, plus) : [], minus ? validate(mark.spec.validate, minus) : []);
+    return new Modification(type, "rem" in json ? validate(type.spec.validate, json.rem) : type.set ? none : Clear, "add" in json ? validate(type.spec.validate, json.add) : type.set ? none : Clear);
 }
 function isNatNum(value) {
     return typeof value == "number" && Math.floor(value) == value && value >= 0;
@@ -2211,7 +2214,7 @@ class ChangeSet {
         }
         return this._newLength;
     }
-    get empty() { return this.sections.length == 0 || this.sections.length == 2 && this.sections[1] < 0; }
+    get empty() { return this.sections.length == 0 || this.sections.length == 2 && this.sections[1] == -1; }
     eq(other) {
         if (other.sections.length != this.sections.length)
             return false;
@@ -2279,7 +2282,7 @@ class ChangeSet {
                 if (!Array.isArray(elt) || elt.length != 2 || !isNatNum(elt[0]) || !Array.isArray(elt[1]))
                     throw new ValidationError("Invalid ChangeSet JSON");
                 let [len, val] = elt;
-                if (val.length && typeof val[0] == "object" && ("set" in val[0] || "remove" in val[0] || "modify" in val[0])) {
+                if (val.length && typeof val[0] == "object" && "mark" in val[0]) {
                     sections.push(len, -2);
                     data.push(val.map(m => modificationFromJSON(schema, m)));
                 }
@@ -2302,6 +2305,9 @@ class ChangeSet {
         let { sections, data } = compose(this.sections, other.sections, this.data, other.data);
         return new ChangeSet(sections, data);
     }
+    merge(doc, other) {
+        return this.empty ? other : other.empty ? this : this.compose(other.transform(doc, this));
+    }
     invert(doc) {
         let sections = [], data = [];
         for (let i = 0, iS = 0, pos = 0; iS < this.sections.length; iS += 2, i++) {
@@ -2311,28 +2317,14 @@ class ChangeSet {
             }
             else {
                 let mods = this.data[i];
-                let at = pos, end = pos + len;
-                if (mods)
-                    doc.iterate(pos, end, (node, nodePos) => {
-                        if (node.isLeaf || nodePos >= pos && nodePos < end) {
-                            let [from, to] = node.isText
-                                ? [Math.max(at, nodePos), Math.min(end, nodePos + node.length)]
-                                : [nodePos, nodePos + 1];
-                            if (at < from)
-                                addSection(sections, data, from - at, -1, null);
-                            addSection(sections, data, to - from, -2, invertModifications(mods, node.tag.marks));
-                            at = to;
-                        }
-                    });
-                if (at < end)
-                    addSection(sections, data, end - at, -1, null);
+                addSection(sections, data, len, mods ? -2 : -1, mods && invertModifications(mods));
             }
             pos += len;
         }
         return new ChangeSet(sections, data);
     }
-    correct(doc, local = false) {
-        let fitter = new ChangeFitter(doc, local);
+    correct(doc) {
+        let fitter = new ChangeFitter(doc);
         for (let i = 0, iS = 0, pos = 0; i < this.data.length; i++) {
             let len = this.sections[iS++], ins = this.sections[iS++];
             if (ins < 0)
@@ -2525,160 +2517,126 @@ class ChangeSet {
         return fix ? { a: mA.compose(fix), b: mB.compose(fix) } : { a: mA, b: mB };
     }
 }
-class ChangeSetBuilder {
-    docLen;
-    constructor(docLen) {
-        this.docLen = docLen;
-    }
-    sections = [];
-    data = [];
-    pos = 0;
-    addSection(from, to, ins, value) {
-        if (from >= this.pos) {
-            addSection(this.sections, this.data, from - this.pos, -1, null);
-            addSection(this.sections, this.data, to - from, ins, value);
-            this.pos = to;
-            return true;
-        }
-        if (this.sections.length && this.sections[0] > to && this.sections[1] == -1) {
-            this.spliceSection(0, from, to, ins, value);
-            return true;
-        }
-        for (let pos = this.pos, i = this.sections.length; i > 2 && pos > to;) {
-            let nextIns = this.sections[--i], nextLen = this.sections[--i];
-            let start = pos - nextLen;
-            if (nextIns == -1 && start < from) {
-                this.spliceSection(i, from - start, to - start, ins, value);
-                return true;
-            }
-            pos = start;
-        }
-        return false;
-    }
-    spliceSection(i, from, to, ins, value) {
-        let sections = [], data = [];
-        addSection(sections, data, from, -1, null);
-        addSection(sections, data, to - from, ins, value);
-        addSection(sections, data, this.sections[i] - to, -1, null);
-        this.sections.splice(i, 2, ...sections);
-        this.data.splice(i >> 1, 1, ...data);
-    }
-}
 function sliceLen(tokens) {
     return tokens.reduce((l, e) => l + (e.tokenType == Token.Type.Node ? e.length : 1), 0);
 }
-function createChangeSet(doc, spec, mayCorrect = true) {
-    let cur = null;
-    let accum = null;
-    let doCorrect = false;
-    let flush = () => {
-        if (cur) {
-            if (cur.pos < cur.docLen)
-                addSection(cur.sections, cur.data, cur.docLen - cur.pos, -1, null);
-            push(ChangeSet.new(cur.sections, cur.data));
-            cur = null;
+function isArray(val) { return Array.isArray(val); }
+function createChangeSet(doc, spec) {
+    if (isArray(spec))
+        return createPrecise(doc, spec, false);
+    if (spec instanceof ChangeSet)
+        return spec;
+    if ("merge" in spec) {
+        let result;
+        for (let input of spec.merge) {
+            let set = input instanceof ChangeSet ? input : ChangeSet.create(doc, input);
+            result = result ? result.merge(doc, set) : set;
         }
+        return result || ChangeSet.empty(doc.length);
+    }
+    if ("fit" in spec) {
+        let { from, to, fit } = spec;
+        return fitChange(doc, from, to ?? from, fit instanceof Slice ? fit : Slice.of(fit));
+    }
+    if ("correct" in spec)
+        return createPrecise(doc, isArray(spec.correct) ? spec.correct : [spec.correct], true);
+    return createPrecise(doc, [spec], false);
+}
+function createPrecise(doc, changes, correct) {
+    let at = 0;
+    for (let change of changes) {
+        if (change.from < at) {
+            changes = changes.slice().sort((a, b) => a.from - b.from);
+            break;
+        }
+        at = change.to ?? change.from;
+    }
+    let sections = [], data = [], sectionPos = 0;
+    let section = (from, to, ins, d) => {
+        if (sectionPos < from)
+            addSection(sections, data, from - sectionPos, -1, null);
+        addSection(sections, data, to - from, ins, d);
+        sectionPos = to;
     };
-    let push = (set) => {
-        accum = accum ? accum.compose(transform(set, accum, doc, false, false).set) : set;
-    };
-    let section = (from, to, ins, value) => {
-        if (!cur?.addSection(from, to, ins, value)) {
-            flush();
-            cur = new ChangeSetBuilder(doc.length);
-            cur.addSection(from, to, ins, value);
+    let spilled = [];
+    for (let change of changes) {
+        let { from, to, insert, add, remove } = change;
+        if (from < sectionPos) {
+            spilled.push(change);
         }
-    };
-    let build = (spec) => {
-        if (Array.isArray(spec)) {
-            for (let elt of spec)
-                build(elt);
-        }
-        else if (spec instanceof ChangeSet) {
-            flush();
-            push(spec);
-        }
-        else if ("correct" in spec) {
-            flush();
-            let { correct, local } = spec;
-            let inner = createChangeSet(doc, correct, false);
-            push(mayCorrect || local ? inner.correct(doc, local) : inner);
+        else if (add || remove) {
+            if (to == null)
+                to = from + 1;
+            if (insert)
+                throw new Error("A change cannot both change marks and replace content");
+            if (add) {
+                markableSections(doc, from, to, add.type.spanning, (node, from, to) => {
+                    if (!doc.schema.markAllowed(add.type, node.type))
+                        return false;
+                    let has = add.type.isInSet(node.tag.marks);
+                    if (add.type.set) {
+                        let plus = add.value;
+                        if (has) {
+                            plus = subtractSet(add.value, has.value, add.type.set);
+                            if (!plus.length)
+                                return false;
+                        }
+                        section(from, to, -2, [new Modification(add.type, none, plus)]);
+                    }
+                    else if (!has || !has.eq(add)) {
+                        section(from, to, -2, [new Modification(add.type, has ? has.value : Clear, add.value)]);
+                    }
+                    return true;
+                });
+                if (remove)
+                    spilled.push({ from, to, remove });
+            }
+            else if (remove) {
+                markableSections(doc, from, to, remove.type.spanning, (node, from, to) => {
+                    if (remove.type.set) {
+                        let has = remove.type.isInSet(node.tag.marks);
+                        if (!has)
+                            return false;
+                        let left = remove.value.filter(a => has.value.some(b => remove.type.set(a, b) == 0));
+                        if (!left.length)
+                            return false;
+                        section(from, to, -2, [new Modification(remove.type, left, none)]);
+                    }
+                    else {
+                        let is = remove.isInSet(node.tag.marks);
+                        if (!is)
+                            return false;
+                        section(from, to, -2, [new Modification(remove.type, is.value, Clear)]);
+                    }
+                    return true;
+                });
+            }
         }
         else {
-            let { from, to, add, remove, insert, fit } = spec;
-            let modifies = add || remove;
-            if (modifies) {
-                if (insert)
-                    throw new ValidationError(`A Change object cannot both ${add ? "add" : "remove"} a mark and replace a range`);
-                if (to == null)
-                    to = from + 1;
-                if (add) {
-                    markableSections(doc, from, to, add.type.spanning, (node, from, to) => {
-                        if (!doc.schema.markAllowed(add.type, node.type))
-                            return false;
-                        let has = add.type.isInSet(node.tag.marks);
-                        if (add.type.set) {
-                            let plus = add.value;
-                            if (has) {
-                                plus = subtractSet(add.value, has.value, add.type.set);
-                                if (!plus.length)
-                                    return false;
-                            }
-                            section(from, to, -2, [new UpdateMark(add.type, plus, none)]);
-                        }
-                        else if (!has || !has.eq(add)) {
-                            section(from, to, -2, [new SetMark(add)]);
-                        }
-                        return true;
-                    });
-                }
-                if (remove) {
-                    markableSections(doc, from, to, remove.type.spanning, (node, from, to) => {
-                        if (remove.type.set) {
-                            let has = remove.type.isInSet(node.tag.marks);
-                            if (!has)
-                                return false;
-                            let left = remove.value.filter(a => has.value.some(b => remove.type.set(a, b) == 0));
-                            if (!left.length)
-                                return false;
-                            section(from, to, -2, [new UpdateMark(remove.type, none, left)]);
-                        }
-                        else {
-                            if (!remove.isInSet(node.tag.marks))
-                                return false;
-                            section(from, to, -2, [new RemoveMark(remove.type)]);
-                        }
-                        return true;
-                    });
-                }
+            if (to == null)
+                to = from;
+            if (from < sectionPos) {
+                spilled.push(change);
             }
             else {
-                if (to == null)
-                    to = from;
-                let context = insert instanceof Slice ? insert.context : Slice.empty.context;
-                insert = !insert ? noTokens : insert instanceof Slice ? insert.content : insert;
-                if (to <= from)
-                    to = from;
-                if (fit) {
-                    doCorrect = true;
-                    ({ from, to, tokens: insert } =
-                        fitReplacement(doc, doc.resolve(from), doc.resolve(to), insert, context));
-                }
-                if (insert.length || to != from)
-                    section(from, to, sliceLen(insert), insert);
+                if (!insert)
+                    insert = [];
+                section(from, to, sliceLen(insert), insert);
             }
         }
-    };
-    build(spec);
-    flush();
-    return !accum ? ChangeSet.empty(doc.length) : doCorrect && mayCorrect ? accum.correct(doc) : accum;
+    }
+    if (sectionPos < doc.length)
+        addSection(sections, data, doc.length - sectionPos, -1, null);
+    let set = ChangeSet.new(sections, data);
+    return spilled.length ? set.merge(doc, createPrecise(doc, spilled, false)) : correct ? set.correct(doc) : set;
 }
 function transform(setA, setB, doc, before, fit) {
     if (setA.length != doc.length || setB.length != doc.length)
         throw new ValidationError("Transforming a change that doesn't match the start document");
     let sections = [], data = [];
-    let fitter = fit ? new ChangeFitter(doc, false) : null;
-    let a = new SectionIter(setA.sections, setA.data), b = new SectionIter(setB.sections, setB.data), pos = 0;
+    let fitter = fit ? new ChangeFitter(doc) : null;
+    let a = new SectionIter(setA.sections, setA.data), b = new SectionIter(setB.sections, setB.data);
+    let pos = 0;
     for (let inserted = -1;;) {
         if (a.keep && b.keep) {
             let len = Math.min(a.len, b.len);
@@ -2694,7 +2652,7 @@ function transform(setA, setB, doc, before, fit) {
             let end = pos + b.len;
             addSection(sections, data, b.ins, -1, null);
             if (fitter)
-                fitter.replaced(b.tokens, pos, end, true);
+                fitter.replaced(b.tokens, pos, end);
             while (pos < end) {
                 if (a.done)
                     throw new ValidationError("Mismatched change sets");
@@ -2721,7 +2679,7 @@ function transform(setA, setB, doc, before, fit) {
                 }
                 else if (b.ins == 0 && pos + b.len < end) {
                     if (fitter)
-                        fitter.replaced(b.tokens, pos, pos + b.len, true);
+                        fitter.replaced(b.tokens, pos, pos + b.len);
                     pos += b.len;
                     b.next();
                 }
@@ -2786,14 +2744,11 @@ function compose(sectionsA, sectionsB, dataA, dataB) {
     }
 }
 class FitLevel {
-    tag;
-    next;
-    flags = 0;
-    constructor(tag, next) {
-        this.tag = tag;
-        this.next = next;
-        if (!this.tag.type.canBeEmpty)
-            this.flags |= 1;
+    type;
+    flags;
+    constructor(type, flags = 0) {
+        this.type = type;
+        this.flags = flags | (this.type.canBeEmpty ? 0 : 1);
     }
 }
 const counter = {
@@ -2807,25 +2762,22 @@ const counter = {
     }
 };
 class ChangeFitter {
-    local;
-    stack;
-    inputPos;
-    delInputPos;
     pos = 0;
+    stack;
     patches = [];
     stackDelta = 0;
     inputDelta = 0;
-    inserting = false;
     activeContext = null;
     activeContextPos = -1;
-    nextSync = -1;
     schema;
-    constructor(doc, local) {
-        this.local = local;
+    constructor(doc) {
         this.schema = doc.schema;
-        this.stack = new FitLevel(doc.tag, null);
+        this.stack = [new FitLevel(doc.tag.type)];
         this.inputPos = this.delInputPos = doc.resolve(0);
     }
+    inputPos;
+    delInputPos;
+    get top() { return this.stack[this.stack.length - 1]; }
     getPos(at) {
         let { inputPos, delInputPos } = this;
         if (inputPos.pos == at)
@@ -2834,20 +2786,9 @@ class ChangeFitter {
             return delInputPos;
         return inputPos.advance(at - inputPos.pos);
     }
-    preserved(from, to) {
-        let { nextSync } = this;
-        if (nextSync >= from && nextSync <= to) {
-            this.stackDelta = 0;
-            this.nextSync = -1;
-            if (nextSync > from)
-                this.preserved(from, nextSync);
-            this.syncToContext(this.inputPos);
-            if (to > nextSync)
-                this.preserved(nextSync, to);
-            return;
-        }
+    preserved(from, to, sync) {
         let inputPos = this.getPos(from);
-        if (!this.inputDelta && this.stackDelta) {
+        if (sync ?? (!this.inputDelta && !this.doubleDeleteDelta && this.stackDelta)) {
             this.syncToContext(inputPos);
             this.stackDelta = 0;
         }
@@ -2858,39 +2799,36 @@ class ChangeFitter {
     lastCoverFrom = -1;
     lastCoverTo = -1;
     doubleDeleteDelta = 0;
-    replaced(tokens, from, to, covering = false) {
-        this.doubleDeleteDelta = 0;
-        if (covering) {
-            this.lastCoverFrom = from;
-            this.lastCoverTo = to;
-        }
-        else if (tokens.length) {
+    replaced(tokens, from, to) {
+        if (from != to) {
             let overlapFrom = Math.max(from, this.lastCoverFrom);
             let overlapTo = Math.min(to, this.lastCoverTo);
             if (overlapFrom < overlapTo) {
                 counter.countDelta(this.getPos(overlapFrom), overlapTo - overlapFrom);
-                this.doubleDeleteDelta = counter.count;
+                this.doubleDeleteDelta += counter.count;
             }
-        }
-        if (from != to) {
+            else {
+                this.lastCoverFrom = from;
+                this.lastCoverTo = to;
+            }
             this.delInputPos = counter.countDelta(this.getPos(from), to - from);
             this.inputDelta -= counter.count;
         }
-        this.inserting = true;
         Slice.run(tokens, this, this.pos);
-        this.inserting = false;
-        if (this.local)
-            this.nextSync = Math.max(this.nextSync, localSyncPosAfter(this.inputPos = this.getPos(to)));
+        if (from != to) {
+            this.stackDelta = this.stack.length - (this.delInputPos.depth + 1);
+        }
     }
     fit(tag) {
-        if (this.schema.canContain(this.stack.tag.type, tag.type))
+        if (this.schema.canContain(this.top.type, tag.type))
             return true;
         let fix = null;
         let dDelta = this.stackDelta - this.inputDelta;
-        for (let level = this.stack, leave = 0, leaveCost = 0; level; level = level.next, leave++) {
+        for (let depth = this.stack.length - 1, leave = 0, leaveCost = 0; depth >= 0; depth--, leave++) {
             if (fix && leaveCost > fix.cost)
                 break;
-            let enter = this.schema.findWrapping(level.tag.type, tag.type);
+            let level = this.stack[depth];
+            let enter = this.schema.findWrapping(level.type, tag.type);
             if (enter) {
                 let cost = leaveCost + enter.length * 2 - Math.max(0, Math.min(-dDelta, enter.length));
                 if (!fix || fix.cost > cost && !fix.context)
@@ -2899,7 +2837,7 @@ class ChangeFitter {
             if (this.activeContextPos == this.pos) {
                 let top = this.activeContext?.parent || null;
                 for (let cx = top, i = 1; cx; cx = cx.parent, i++) {
-                    if (this.schema.canContain(level.tag.type, cx.node.type)) {
+                    if (this.schema.canContain(level.type, cx.node.type)) {
                         let cost = leaveCost + i * 2 - Math.max(0, Math.min(-dDelta, i));
                         if (!fix || fix.cost > cost || !fix.context) {
                             let enter = [];
@@ -2924,46 +2862,44 @@ class ChangeFitter {
         }
         for (let wrapper of fix.enter) {
             this.patch(0, wrapper);
-            this.stack.flags &= -2;
-            this.stack = new FitLevel(wrapper, this.stack);
-            this.stack.flags |= 2;
+            this.top.flags &= -2;
+            this.stack.push(new FitLevel(wrapper.type, 2));
             this.stackDelta++;
         }
         return true;
     }
     syncToContext(context) {
-        let cur = [], sync = [];
-        for (let l = this.stack; l; l = l.next)
-            cur.push(l);
-        cur.reverse();
+        let sync = [];
         for (let level = context.parent; level; level = level.parent)
             sync.push(level.node.tag);
         sync.reverse();
-        while (cur.length > sync.length) {
+        let depth = this.stack.length;
+        while (depth > sync.length) {
             this.insertClose();
-            cur.pop();
+            depth--;
         }
-        for (let d = 1; d < Math.min(sync.length, cur.length); d++) {
-            if (!this.schema.sharesContent(sync[d].type, cur[d].tag.type)) {
-                while (cur.length > d) {
+        for (let d = 1; d < Math.min(sync.length, depth); d++) {
+            if (!this.schema.sharesContent(sync[d].type, this.stack[d].type)) {
+                while (depth > d) {
                     this.insertClose();
-                    cur.pop();
+                    depth--;
                 }
                 break;
             }
         }
-        for (let i = cur.length; i < sync.length; i++) {
+        for (let i = depth; i < sync.length; i++) {
             let tag = sync[i];
-            this.stack = new FitLevel(tag, this.stack);
+            this.stack.push(new FitLevel(tag.type));
             this.patch(0, tag);
         }
     }
     insertClose() {
-        if (this.stack.flags & 1)
-            this.patch(0, this.schema.createDefault(this.stack.tag.type), Plot.End);
+        let { top } = this;
+        if (top.flags & 1)
+            this.patch(0, this.schema.createDefault(top.type), Plot.End);
         else
             this.patch(0, Plot.End);
-        this.stack = this.stack.next;
+        this.stack.pop();
     }
     patch(length, ...insert) {
         let prev = this.patches.length ? this.patches[this.patches.length - 1] : null;
@@ -2976,28 +2912,15 @@ class ChangeFitter {
             this.patches.push({ from: this.pos, to: this.pos + length, insert });
         }
     }
-    open(tag) { this.enter(tag); }
-    close() { this.leavePlot(); }
-    node(node) { this.skip(node); }
-    skip(node) {
-        if (this.fit(node.tag))
-            this.stack.flags &= -2;
-        else
-            this.patch(node.length);
-        this.pos += node.length;
-    }
-    enterPlot(node) { this.enter(node.tag); }
-    enter(tag) {
-        if (this.inserting)
-            this.inputDelta++;
+    enter(tag, inserting) {
         if (this.doubleDeleteDelta > 0) {
             this.doubleDeleteDelta--;
             this.patch(1);
         }
         else if (this.fit(tag)) {
-            this.stack.flags &= -2;
-            this.stack = new FitLevel(tag, this.stack);
-            if (this.inserting)
+            this.top.flags &= -2;
+            this.stack.push(new FitLevel(tag.type));
+            if (inserting)
                 this.stackDelta++;
         }
         else {
@@ -3005,35 +2928,52 @@ class ChangeFitter {
         }
         this.pos++;
     }
-    leavePlot() {
-        if (this.inserting)
-            this.inputDelta--;
+    leave(inserting) {
         if (this.doubleDeleteDelta < 0) {
             this.doubleDeleteDelta++;
             this.patch(1);
         }
-        else if (this.stack.next) {
-            if (this.stack.flags & 1)
-                this.patch(0, this.schema.createDefault(this.stack.tag.type));
-            this.stack = this.stack.next;
-            if (this.inserting)
-                this.stackDelta++;
+        else if (this.stack.length > 1) {
+            let { top } = this;
+            if (top.flags & 1)
+                this.patch(0, this.schema.createDefault(top.type));
+            this.stack.pop();
+            if (inserting)
+                this.stackDelta--;
         }
         else {
             this.patch(1);
         }
         this.pos++;
     }
+    insert(node) {
+        if (this.fit(node.tag))
+            this.top.flags &= -2;
+        else
+            this.patch(node.length);
+        this.pos += node.length;
+    }
+    open(tag) {
+        this.inputDelta++;
+        this.enter(tag, true);
+    }
+    close() {
+        this.inputDelta--;
+        this.leave(true);
+    }
+    node(node) { this.insert(node); }
+    skip(node) { this.insert(node); }
+    enterPlot(node) { this.enter(node.tag, false); }
+    leavePlot() { this.leave(false); }
     finish() {
-        while (this.stack.next || (this.stack.flags && 1)) {
-            if (this.stack.flags & 1) {
-                this.patch(0, this.schema.createDefault(this.stack.tag.type));
-                this.stack.flags &= -2;
+        for (let d = this.stack.length - 1; d >= 0; d--) {
+            let level = this.stack[d];
+            if (level.flags & 1) {
+                this.patch(0, this.schema.createDefault(level.type));
+                level.flags &= -2;
             }
-            else {
+            if (d)
                 this.patch(0, Plot.End);
-                this.stack = this.stack.next;
-            }
         }
         if (!this.patches.length)
             return null;
@@ -3046,15 +2986,6 @@ class ChangeFitter {
         addSection(sections, data, this.pos - pos, -1, null);
         return ChangeSet.new(sections, data);
     }
-}
-function localSyncPosAfter(pos) {
-    let found = pos.pos;
-    for (let cx = pos.parent, index = pos.index;; index = cx.index, cx = cx.parent) {
-        if (!cx.parent || !cx.node.inlineContent && index != cx.node.content.length - 1)
-            break;
-        found = cx.after;
-    }
-    return found;
 }
 function markableSections(doc, from, to, spanning, f) {
     doc.iterate(from, to, (node, pos) => {
@@ -3147,55 +3078,114 @@ function addSection(sections, data, len, ins, value, forceJoin = false) {
             data.push(value);
     }
 }
-function finishCx(cx, schema) {
-    return cx.tag.create(cx.children.length || cx.tag.type.canBeEmpty ? cx.children
-        : [schema.createDefault(cx.tag.type)]);
-}
-function closeSlice(schema, tokens, context, depth, closeEnd = false) {
-    let top = [], stack = null;
-    for (let i = depth - 1; i >= 0; i--)
-        stack = new BuildContext(context[i], stack);
-    for (let token of tokens) {
-        if (token.tokenType == Token.Type.Close) {
-            if (stack) {
-                let node = finishCx(stack, schema);
-                stack = stack.parent;
-                (stack ? stack.children : top).push(node);
-            }
-            else {
-                top.push(token);
-            }
-        }
-        else if (token.tokenType == Token.Type.Open) {
-            stack = new BuildContext(token, stack);
-        }
-        else {
-            (stack ? stack.children : top).push(token);
-        }
-    }
-    if (closeEnd)
-        while (stack) {
-            let node = finishCx(stack, schema);
-            stack = stack.parent;
-            (stack ? stack.children : top).push(node);
-        }
-    if (stack)
-        splatContext(top, stack);
-    return top;
-}
-function splatContext(top, cx) {
-    if (cx.parent)
-        splatContext(top, cx.parent);
-    top.push(cx.tag);
-    for (let ch of cx.children)
-        top.push(ch);
-}
 function isFitBarrier(plot) {
     return plot.isolating || plot.isInline;
 }
-function fitReplacement(doc, from, to, tokens, context) {
-    if (!tokens.length)
+function finishFit(doc, from, to, tokens) {
+    let deltaTokens = 0;
+    for (let t of tokens) {
+        if (t.tokenType == Token.Type.Open)
+            deltaTokens++;
+        else if (t.tokenType == Token.Type.Close)
+            deltaTokens--;
+    }
+    let end = to;
+    let deltaEnd = end.depth - from.depth;
+    while (deltaTokens < deltaEnd && tokens.length && tokens[tokens.length - 1].tokenType == Token.Type.Close) {
+        tokens = tokens.slice(0, tokens.length - 1);
+        deltaTokens++;
+    }
+    while (end.parent.type.isInline)
+        end = end.parent.posAfter;
+    if (end.parent.type.inlineContent)
+        end = end.parent.posAfter;
+    let joinPos = end.pos;
+    while (deltaTokens < deltaEnd && end.isAtEnd(end.parent) && end.parent.parent) {
+        deltaEnd--;
+        end = end.parent.posAfter;
+    }
+    let sections = [], data = [];
+    let fitter = new ChangeFitter(doc);
+    if (from.pos) {
+        addSection(sections, data, from.pos, -1, null);
+        fitter.preserved(0, from.pos, false);
+    }
+    addSection(sections, data, to.pos - from.pos, sliceLen(tokens), tokens);
+    fitter.replaced(tokens, from.pos, to.pos);
+    if (joinPos > to.pos) {
+        fitter.preserved(to.pos, joinPos, false);
+        addSection(sections, data, joinPos - to.pos, -1, null);
+    }
+    if (end.pos > joinPos) {
+        fitter.replaced([], joinPos, end.pos);
+        addSection(sections, data, end.pos - joinPos, 0, noTokens);
+    }
+    if (end.pos < doc.length) {
+        fitter.preserved(end.pos, doc.length, true);
+        addSection(sections, data, doc.length - end.pos, -1, null);
+    }
+    let set = ChangeSet.new(sections, data);
+    let fit = fitter.finish();
+    return fit ? set.compose(fit) : set;
+}
+function fitChange(doc, fromPos, toPos, slice) {
+    let from = doc.resolve(fromPos), to = doc.resolve(toPos);
+    let { content, context } = slice;
+    if (from.parent.node.type.isTextblock && to.parent.node.type.isTextblock && (from.nodeBefore || to.nodeAfter) &&
+        content.every(c => c.tokenType == Token.Type.Node && c.isInline)) {
+        let joined = fitJoin(doc, from, to, slice);
+        if (joined)
+            return joined;
+    }
+    if (!content.length)
         return fitDeletion(doc, from, to);
+    let fitted = placeChange(doc, from, to, content, context);
+    if (fitted.useContext)
+        content = context.slice(0, fitted.useContext).reverse().concat(content);
+    return finishFit(doc, fitted.from, fitted.to, content);
+}
+function fitJoin(doc, from, to, slice) {
+    let { parent } = from, { content, context } = slice;
+    let start = from;
+    while (from.isAtStart(parent) && to.pos > parent.end) {
+        if (!parent.parent)
+            break;
+        start = parent.posBefore;
+        parent = parent.parent;
+    }
+    let innerType = parent.node.type;
+    if (parent != from.parent) {
+        let fit;
+        for (let i = 0; i < context.length; i++) {
+            if (doc.schema.canContain(innerType, context[i].type)) {
+                fit = context.slice(0, i + 1);
+                break;
+            }
+        }
+        if (!fit)
+            fit = doc.schema.findWrapping(parent.node.type, Leaf.Text);
+        if (!fit)
+            return null;
+        content = fit.slice().reverse().concat(content);
+        innerType = fit[0].type;
+    }
+    return finishFit(doc, start, to, content);
+}
+function endsIn(pos, parent) {
+    for (let cur = pos.parent, at = pos.pos;; at++) {
+        if (cur.start == parent.start)
+            return at;
+        if (cur.end != at)
+            return null;
+        let next = cur.parent;
+        if (!next)
+            return null;
+        cur = next;
+    }
+}
+function placeChange(doc, from, to, tokens, context) {
+    if (tokens.length && tokens[0].tokenType == Token.Type.Close)
+        return { from, to, useContext: 0 };
     let preferredContext = -1;
     for (let i = 0; i < context.length; i++) {
         let next = context[i];
@@ -3221,77 +3211,59 @@ function fitReplacement(doc, from, to, tokens, context) {
         }
     }
     let found, foundCost = 1e8;
-    let neutral = true, toEnd = true;
-    scan: for (let cxFrom = from.parent, cxTo = to.parent, fromDepth = from.depth, toDepth = to.depth, start = from.pos, end = to.pos; cxFrom.parent; cxFrom = cxFrom.parent, start--, fromDepth--) {
-        if (cxFrom.start != start || isFitBarrier(cxFrom.node.type))
+    let neutral = true;
+    for (let start = from; start.isAtStart(start.parent);) {
+        let { parent } = start;
+        let toEnd = endsIn(to, parent);
+        if (toEnd == null && !closeCount)
             break;
-        while (toDepth > fromDepth) {
-            if (isFitBarrier(cxTo.node.type))
-                break scan;
-            cxTo = cxTo.parent;
-            toDepth--;
-            end++;
-        }
-        if (cxTo.end != end) {
-            if (!closeCount)
-                break;
-            toEnd = false;
-        }
-        if (!cxFrom.node.type.neutral)
+        if (!parent.type.neutral)
             neutral = false;
-        if (fromDepth == toDepth)
-            for (let i = -1, type; i < context.length; i++) {
-                if (i >= 0)
-                    type = context[i].type;
-                else if (!firstType)
-                    continue;
-                else
-                    type = firstType;
-                if (doc.schema.canContain(cxFrom.parent.node.type, type)) {
-                    let cost = (neutral ? 0 : 2) + (i < preferredContext ? context.length - i : i - preferredContext) + (toEnd ? 0 : 1e7);
-                    if (foundCost > cost) {
-                        found = { from: cxFrom.before, to: toEnd ? cxTo.after : to.pos,
-                            tokens: i >= 0 ? closeSlice(doc.schema, tokens, context, i + 1, toEnd) : tokens };
-                        foundCost = cost;
-                    }
+        for (let i = -1, type; i < context.length; i++) {
+            if (i >= 0)
+                type = context[i].type;
+            else if (!firstType)
+                continue;
+            else
+                type = firstType;
+            if (doc.schema.canContain(parent.type, type)) {
+                let cost = (neutral ? 0 : 2) + (i < preferredContext ? context.length - i : i - preferredContext) + (toEnd ? 0 : 1e7);
+                if (foundCost > cost) {
+                    found = { from: start, to: toEnd == null ? to : doc.resolve(toEnd), useContext: i + 1 };
+                    foundCost = cost;
                 }
             }
+        }
+        if (isFitBarrier(parent.type) || !parent.parent)
+            break;
+        start = parent.posBefore;
     }
     if (found)
         return found;
     if (from.pos == to.pos && !from.inText) {
         let cx = from.parent;
-        for (let before = from.index ? -1 : from.pos, after = from.pos == from.parent.end ? from.pos : -1; before > -1 || after > -1;) {
+        for (let before = from.index ? null : from, after = from.isAtEnd(from.parent) ? from : null; before || after;) {
             for (let i = -1; i < context.length; i++) {
                 let type = i >= 0 ? context[i].type : firstType;
                 if (!type)
                     continue;
                 if (doc.schema.canContain(cx.node.type, type)) {
-                    let pos = before > -1 ? before : after;
-                    return { from: pos, to: pos, tokens: i >= 0 ? closeSlice(doc.schema, tokens, context, i + 1, true) : tokens };
+                    let pos = before || after;
+                    return { from: pos, to: pos, useContext: i + 1 };
                 }
             }
             if (isFitBarrier(cx.node.type) || !cx.parent)
                 break;
-            before = before == cx.start ? before - 1 : -1;
-            after = after == cx.end ? after + 1 : -1;
+            before = before && !before.index ? cx.posBefore : null;
+            after = after && after.pos == cx.end ? cx.posAfter : null;
             cx = cx.parent;
         }
     }
-    for (let i = -1; i < context.length; i++) {
-        if (i == preferredContext)
-            continue;
-        let depth = i < 0 ? preferredContext : i;
-        if (doc.schema.canContain(from.parent.node.type, context[depth].type)) {
-            tokens = closeSlice(doc.schema, tokens, context, depth + 1, true);
-            break;
-        }
-    }
-    return { from: from.pos, to: to.pos, tokens };
+    return { from: from, to: to, useContext: 0 };
 }
 function fitDeletion(doc, from, to) {
     let toDepth = to.depth;
-    let covered;
+    let replFrom = from, replTo = to;
     for (let cx = from.parent, cxTo = to.parent, depth = from.depth, start = from.pos, end = to.pos; cx.parent; start--, cx = cx.parent, depth--) {
         if (cx.start != start || isFitBarrier(cx.node.type))
             break;
@@ -3300,26 +3272,27 @@ function fitDeletion(doc, from, to) {
             toDepth--;
             end++;
         }
-        let toAtEnd = toDepth == depth && cxTo.end == end;        if (cx.end < to.pos && cx.parent.end > to.pos && !toAtEnd)
-            return { from: cx.before, to: to.pos, tokens: noTokens };
-        if (!cx.node.inlineContent && toAtEnd && cx.parent.start == cxTo.parent.start &&
-            !(from.parent.start == to.parent.start && from.parent.node.inlineContent))
-            covered = { from: cx.before, to: cxTo.after, tokens: noTokens };
+        let toAtEnd = toDepth == depth && cxTo.end == end;        if (!cx.node.inlineContent && toAtEnd && cx.parent.start == cxTo.parent.start &&
+            !(from.parent.start == to.parent.start && from.parent.node.inlineContent)) {
+            replFrom = cx.posBefore;
+            replTo = cx.posAfter;
+        }
     }
-    return covered || { from: from.pos, to: to.pos, tokens: noTokens };
+    return finishFit(doc, replFrom, replTo, noTokens);
 }
 
 function parse(schema, doc, options = {}) {
     let top = new NodeContext(schema.docTag, 4, null);
-    let cx = new ParseContext(schema, options, top);
+    let cx = new ParseContext(schema, ruleSet(schema, options), options, top);
     cx.parseChildren(doc, [], false);
     cx.sync(top);
     return cx.finishNode(cx.top);
 }
 ;parse = /*@__PURE__*/(function (parse) {
     function slice(schema, doc, options = {}) {
-        let top = new NodeContext(guessParent(doc, schema), 4 | 1 | 2, null);
-        let cx = new ParseContext(schema, options, top);
+        let rules = ruleSet(schema, options);
+        let top = new NodeContext(guessParent(doc, schema, rules), 4 | 1 | 2, null);
+        let cx = new ParseContext(schema, rules, options, top);
         cx.parseChildren(doc, [], true);
         cx.sync(top);
         let tokens = [], context = [];
@@ -3446,17 +3419,20 @@ function parse(schema, doc, options = {}) {
     })(parse.Rule || (parse.Rule = {}));
     parse.Reject = Symbol("reject");
 ;return parse})(parse);
+function ruleSet(schema, options) {
+    return options.ruleSet || parse.Rule.Set.fromSchema(schema);
+}
 class ParseContext {
     schema;
+    rules;
     options;
     top;
-    rules;
     open = new Map;
-    constructor(schema, options, top) {
+    constructor(schema, rules, options, top) {
         this.schema = schema;
+        this.rules = rules;
         this.options = options;
         this.top = top;
-        this.rules = options.ruleSet || parse.Rule.Set.fromSchema(schema);
     }
     parseChildren(parent, marks, endOfSlice, ignore) {
         for (let ch = parent.firstChild; ch; ch = ch.nextSibling) {
@@ -3737,8 +3713,7 @@ const blockTags = /*@__PURE__*/(() => new Set(["address", "article", "aside", "b
     "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5",
     "h6", "header", "hgroup", "hr", "li", "noscript", "ol", "output", "p", "pre",
     "section", "table", "tfoot", "ul"]))();
-function guessParent(content, schema) {
-    let rules = parse.Rule.Set.fromSchema(schema);
+function guessParent(content, schema, rules) {
     let tags = [], blocks = 0;
     let explore = (node) => {
         if (node.nodeType == 3) {
