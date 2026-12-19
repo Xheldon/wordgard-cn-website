@@ -24,7 +24,8 @@ const SITE = 'https://wordgard.xheldon.com';
 // Note: 谷歌统计 / 广告 ID —— 请替换为 wordgard 中文站【新建】的 ID。
 // 留空则不注入对应脚本（避免用无效 ID 拉起统计/广告）。
 const GA_MEASUREMENT_ID = 'G-2VX7Y13EBT'; // Google Analytics 衡量 ID
-const ADSENSE_CLIENT = 'ca-pub-5486286026923411'; // Google AdSense 发布商 ID
+// 主站 xheldon.com AdSense 提审期间暂置空，过审后恢复填入 'ca-pub-5486286026923411'
+const ADSENSE_CLIENT = ''; // Google AdSense 发布商 ID
 
 // Note: 默认翻译配置：导航链接 + 正文的段落/列表项/标题/代码注释
 const defaultConfig = () => [
