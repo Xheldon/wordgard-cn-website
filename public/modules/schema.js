@@ -225,11 +225,11 @@ function horizontalRule() {
 }
 ;horizontalRule = /*@__PURE__*/(function (horizontalRule) {
     horizontalRule.createOnDashes = InputRule.define({
-        expr: /^---$/,
+        expr: /^(--|—)-$/,
         lookahead: /^$/,
         apply: (state, m) => {
             let changes = ChangeSet.create(state.doc, {
-                from: m[0].from.pos, to: m[0].to.pos,
+                from: m[0].from.pos - 1, to: m[0].to.pos + 1,
                 fit: [HorizontalRule]
             });
             let hr = changes.findInserted(t => t == HorizontalRule);
@@ -237,7 +237,7 @@ function horizontalRule() {
                 return null;
             return {
                 changes,
-                selection: cx => GardSelection.near(cx, hr + 1, -1),
+                selection: cx => GardSelection.node(hr, HorizontalRule),
                 annotations: history.isolate.of(true),
                 userEvent: "insert.horizontalrule"
             };

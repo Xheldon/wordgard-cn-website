@@ -99,7 +99,8 @@ class TableMap {
     }
     cellAt(col, row) {
         let { width, map } = this.data;
-        return map[col + row * width] + this.start || null;
+        let pos = map[col + row * width];
+        return pos ? pos + this.start : null;
     }
     rowPos(row) {
         let { start } = this, { table } = this.data;
@@ -108,7 +109,9 @@ class TableMap {
         return start;
     }
     cellInsertionPos(col, row) {
-        let { width, map } = this.data;
+        let { width, height, map } = this.data;
+        if (col > width || row > height)
+            throw new Error("Position out of bounds");
         for (let scan = col;; scan++) {
             if (scan == width)
                 return this.rowPos(row + 1) - 1;
@@ -176,50 +179,60 @@ function computeMap(table) {
         map[i] = 0;
     let cellEnd = new Map();
     for (let row = 0, pos = 0; row < height; row++) {
-        let rowNode = table.content[row], mapPos = row * width;
+        let rowNode = table.content[row], rowStart = row * width, mapPos = rowStart;
         pos++;
-        for (let i = 0, col = 0;; i++) {
-            while (mapPos < map.length && map[mapPos] != 0)
+        for (let i = 0;; i++) {
+            while (mapPos < rowStart + width && map[mapPos] != 0)
                 mapPos++;
             if (i == rowNode.content.length)
                 break;
             let cellNode = rowNode.content[i];
             cellEnd.set(pos, pos + cellNode.length);
             let colSpan = cellNode.mark(ColSpan) ?? 1, rowSpan = cellNode.mark(RowSpan) ?? 1;
-            let exceed = col + colSpan - width;
+            let exceed = (mapPos - rowStart) + colSpan - width;
             if (exceed > 0) {
                 map = growMap(map, width, height, exceed);
                 width += exceed;
                 mapPos += row * exceed;
             }
+            let didCollide = false;
             for (let h = 0; h < rowSpan; h++) {
                 if (h + row >= height) {
                     (problems || (problems = [])).push({ type: "overlong_rowspan", pos, n: rowSpan - h });
                     break;
                 }
-                let start = mapPos + (h * width), collided = 0;
+                let start = mapPos + (h * width);
                 for (let w = 0; w < colSpan; w++) {
                     if (map[start + w] == 0)
                         map[start + w] = pos;
                     else
-                        collided++;
+                        didCollide = true;
                 }
-                if (collided)
-                    (problems || (problems = [])).push({ type: "collision", pos });
             }
+            if (didCollide)
+                (problems || (problems = [])).push({ type: "collision", pos });
             mapPos += colSpan;
-            col += colSpan;
             pos += cellNode.length;
         }
         pos++;
     }
     for (let row = 0, i = 0; row < height; row++) {
-        let missing = 0;
-        for (let col = 0; col < width; col++)
-            if (map[i++] == 0)
-                missing++;
-        if (missing)
-            (problems || (problems = [])).push({ type: "missing", row, n: missing });
+        for (let col = 0, moved = 0; col < width; col++)
+            if (map[i++] == 0) {
+                let probCol = col;
+                move: if (row == 0) {
+                    for (let j = 0; j < width; j++) {
+                        let mapPos = row * width + j;
+                        if (j > col && map[mapPos] != 0)
+                            break move;
+                        if (j < col &&
+                            (row < height - 1 && map[mapPos + width] == map[mapPos] || row > 0 && map[mapPos - width] == map[mapPos]))
+                            break move;
+                    }
+                    probCol = moved++;
+                }
+                (problems || (problems = [])).push({ type: "missing", row, col: probCol });
+            }
     }
     return new MapData(table, width, height, map, problems, cellEnd);
 }
@@ -468,9 +481,7 @@ const tableCorrection = /*@__PURE__*/Correction.onContent(Table, pos => {
     if (!map.data.problems)
         return null;
     let { schema } = pos.doc;
-    let mustAdd = [], changes = [];
-    for (let i = 0; i < map.height; i++)
-        mustAdd.push(0);
+    let changes = [];
     for (let i = 0; i < map.data.problems.length; i++) {
         let prob = map.data.problems[i];
         if (prob.type == "collision") {
@@ -484,8 +495,10 @@ const tableCorrection = /*@__PURE__*/Correction.onContent(Table, pos => {
                 changes.push({ from: pos, remove: colSpan });
             if (rowSpan)
                 changes.push({ from: pos, remove: rowSpan });
-            for (let row = rect.startRow, endRow = row + (rowSpan ? rowSpan.value : 1), first = true; row < endRow; row++) {
-                for (let col = rect.startCol, endCol = col + (colSpan ? colSpan.value : 1); col < endCol; col++) {
+            let endRow = Math.min(map.height, rect.startRow + (rowSpan ? rowSpan.value : 1));
+            let endCol = Math.min(map.width, rect.startCol + (colSpan ? colSpan.value : 1));
+            for (let row = rect.startRow, first = true; row < endRow; row++) {
+                for (let col = rect.startCol; col < endCol; col++) {
                     if (first) {
                         first = false;
                     }
@@ -499,7 +512,11 @@ const tableCorrection = /*@__PURE__*/Correction.onContent(Table, pos => {
             }
         }
         else if (prob.type == "missing") {
-            mustAdd[prob.row] += prob.n;
+            let row = map.table.content[prob.row];
+            changes.push({
+                from: map.cellInsertionPos(prob.col, prob.row),
+                insert: [schema.createAndFill(schema.defaultContentPlot(row.type))]
+            });
         }
         else if (prob.type == "overlong_rowspan") {
             let cell = map.getCell(prob.pos + map.start), cur = RowSpan.isInSet(cell.marks), newVal = cur.value - prob.n;
@@ -507,35 +524,15 @@ const tableCorrection = /*@__PURE__*/Correction.onContent(Table, pos => {
             changes.push(newVal == 1 ? { from, remove: cur } : { from, add: RowSpan.of(newVal) });
         }
     }
-    let first, last;
-    for (let i = 0; i < mustAdd.length; i++)
-        if (mustAdd[i]) {
-            if (first == null)
-                first = i;
-            last = i;
-        }
-    for (let i = 0, curPos = pos.start; i < map.height; i++) {
-        let row = pos.content[i], end = curPos + row.length;
-        let add = mustAdd[i];
-        if (add > 0) {
-            let cell = schema.defaultContentPlot(row.tag.type);
-            let nodes = [];
-            for (let j = 0; j < add; j++)
-                nodes.push(schema.createAndFill(cell));
-            let side = (i == 0 || first == i - 1) && last == i ? curPos + 1 : end - 1;
-            changes.push({ from: side, insert: nodes });
-        }
-        curPos = end;
-    }
     return changes;
 });
 
 function tableContext(state, pos) {
     let table, cells;
     if (pos != null || !(state.selection instanceof CellSelection)) {
-        let ref = pos != null ? state.doc.resolve(pos) : state.sel.head;
+        let [ref, other] = pos == null ? [state.sel.head, state.selection.anchor] : [state.doc.resolve(pos), pos];
         let cellPos = ref.matchingParent(node => state.schema.matchNode(node.type, Node.Group.TableCell));
-        if (cellPos && cellPos.parent?.parent) {
+        if (cellPos && cellPos.parent?.parent && other >= cellPos.start && other <= cellPos.end) {
             table = cellPos.parent.parent;
             cells = [cellPos.before];
         }
@@ -627,15 +624,17 @@ const deleteColumn = ({ state }) => {
         return {
             changes: { from: map.tablePos, to: map.tablePos + map.table.length, fit: [] },
             selection: cx => GardSelection.near(cx, map.tablePos, 1, -1),
-            userevent: "delete.table"
+            userEvent: "delete.table"
         };
     }
     let changes = [], handled = new Set(), delPos = state.selection.from;
     for (let row = 0; row < map.height; row++) {
         for (let col = rect.startCol; col < rect.endCol;) {
             let cell = map.cellAt(col, row);
-            if (cell == null)
+            if (cell == null) {
+                col++;
                 continue;
+            }
             let node = map.getCell(cell), span = node.mark(ColSpan) ?? 1;
             if (col == rect.startCol && col > 0 && map.cellAt(col - 1, row) == cell) {
                 let cellRect = map.cellRect(cell);
@@ -959,7 +958,7 @@ function isolateHorizontally(schema, map, startRow, endRow, col) {
             let topCols = col - rect.startCol, botCols = rect.endCol - col;
             changes.push(topCols == 1 ? { from: pos, remove: ColSpan.isInSet(node.marks) } : { from: pos, add: ColSpan.of(topCols) });
             let split = node.tag.withMarks(botCols == 1 ? ColSpan.removeFromSet(node.marks) : ColSpan.of(botCols).addToSet(node.marks));
-            changes.push({ from: map.cellInsertionPos(col, row), insert: [schema.createAndFill(split)] });
+            changes.push({ from: map.cellInsertionPos(rect.endCol, rect.startRow), insert: [schema.createAndFill(split)] });
             row = rect.endRow;
         }
         else {
@@ -1029,7 +1028,7 @@ function handleTablePaste(state, slice, drop) {
         if (!cx || !(cells = pastedCells(schema, slice)))
             return false;
         let rect = cx.map.cellRect(cx.cells[0]);
-        return insertCells(state, cx.map, rect.startCol, rect.startRow, cells, drop == null ? "drop" : "paste");
+        return insertCells(state, cx.map, rect.startCol, rect.startRow, cells, drop == null ? "paste" : "drop");
     }
 }
 const tablePasteHandler = /*@__PURE__*/Wordgard.pasteHandler.of((wg, _event, slice) => {
@@ -1274,9 +1273,15 @@ const tableIcon = {
         run: splitCell,
         select: state => {
             let { selection } = state;
-            if (!(selection instanceof CellSelection) || selection.ranges.length != 1)
-                return false;
-            let cell = state.sel.from.nodeAfter;
+            let cell;
+            if (selection instanceof CellSelection && selection.ranges.length == 1) {
+                cell = state.sel.from.nodeAfter;
+            }
+            else {
+                let parent = state.sel.head.matchingParent(({ type }) => state.schema.matchNode(type, Node.Group.TableCell));
+                if (parent && selection.anchor >= parent.start && selection.anchor <= parent.end)
+                    cell = parent.node;
+            }
             return !!(cell && (cell.mark(ColSpan) || cell.mark(RowSpan)));
         },
         label: tablePhrases.ref("split_cell"),

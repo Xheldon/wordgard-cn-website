@@ -54,7 +54,7 @@ function liftEmptyBlock(state, splitListItem = true) {
         return false;
     if (splitListItem && block.parent?.parent && block.index && block.parent.parent.type.hasRole(Node.Role.List))
         return {
-            changes: { from: block.before, insert: [Plot.End, block.parent.tag] },
+            changes: { from: block.before, insert: [Plot.End, block.parent.tag.split(true)] },
             scrollIntoView: true,
             userEvent: "split.list"
         };
@@ -94,6 +94,26 @@ function liftBlock(state, block) {
             after.unshift(atStart ? level.tag : level.tag.split(false));
     }
     return false;
+}
+function createTextblock(state) {
+    let { sel, doc } = state;
+    if (sel.head.parent.node.inlineContent && sel.anchor.parent.node.inlineContent)
+        return false;
+    let { from, to } = sel;
+    let wrap = doc.schema.findWrapping(from.parent.type, Leaf.Text);
+    if (!wrap)
+        return false;
+    let content = [];
+    for (let i = wrap.length - 1; i >= 0; i--)
+        content = [wrap[i].create(content)];
+    let changes = ChangeSet.create(state.doc, { from: from.pos, to: to.pos, fit: content });
+    let placed = content.length ? changes.findInserted(t => t == content[0].tag) : null;
+    return {
+        changes,
+        selection: placed != null ? (cx => GardSelection.near(cx, placed + wrap.length, -1, -1)) : undefined,
+        scrollIntoView: true,
+        userEvent: "insert.textblock"
+    };
 }
 function enterInCode(state) {
     let { sel } = state, { head } = sel;
@@ -763,7 +783,10 @@ const insertText = ({ state }, { from, to, insert, userEvent }) => {
         changes: isSel ? selection.replaceWith(insert ? Leaf.text(insert, marks) : [])
             : { from, to, fit: insert ? [Leaf.text(insert, marks)] : [] },
         scrollIntoView: true,
-        selection: (cx, changes) => GardSelection.near(cx, changes.mapPos(to, 1), -1),
+        selection: (cx, changes) => {
+            let found = changes.findInserted(t => t.is(Leaf.Text) && t.param == insert);
+            return GardSelection.near(cx, found == null ? changes.mapPos(to, 1) : found + insert.length, -1);
+        },
         userEvent
     };
 };
@@ -789,25 +812,7 @@ const insertLineBreak = ({ state }) => {
 const enter = ({ state }) => {
     if (state.readOnly)
         return false;
-    let { sel, doc } = state;
-    if (!sel.head.parent.node.inlineContent || !sel.anchor.parent.node.inlineContent) {
-        let { from, to } = sel;
-        let wrap = doc.schema.findWrapping(from.parent.type, Leaf.Text);
-        if (!wrap)
-            return false;
-        let content = [];
-        for (let i = wrap.length - 1; i >= 0; i--)
-            content = [wrap[i].create(content)];
-        let changes = ChangeSet.create(state.doc, { from: from.pos, to: to.pos, fit: content });
-        let placed = content.length ? changes.findInserted(t => t == content[0].tag) : null;
-        return {
-            changes,
-            selection: placed != null ? (cx => GardSelection.near(cx, placed + wrap.length, -1, -1)) : undefined,
-            scrollIntoView: true,
-            userEvent: "insert.textblock"
-        };
-    }
-    return enterInCode(state) || liftEmptyBlock(state) || splitTextblock(state);
+    return createTextblock(state) || enterInCode(state) || liftEmptyBlock(state) || splitTextblock(state);
 };
 const deleteUnit = ({ state }, dir) => {
     if (state.readOnly)
@@ -933,7 +938,7 @@ const transposeChars = ({ state }) => {
     let lenAfter = findClusterBreak(after.param, 0);
     return {
         changes: [{ from: head - lenBefore, to: head },
-            { from: head + lenAfter, insert: [Leaf.text(before.param.slice(before.param.length - lenBefore))] }],
+            { from: head + lenAfter, insert: [Leaf.text(before.param.slice(before.param.length - lenBefore), before.marks)] }],
         selection: GardSelection.cursor(head + lenAfter, -1),
         scrollIntoView: true,
         userEvent: "transpose"
@@ -1220,13 +1225,15 @@ const moveByUnit = ({ state }, { dir, extend }) => {
         let next = selection.nextNormalCursor(state, forward);
         if (!next)
             return false;
-        if (!extend)
-            state.doc.iterate(Math.min(selection.head, next.head), Math.max(selection.head, next.head), (node, pos) => {
+        if (!extend) {
+            let from = Math.min(selection.head, next.head), to = Math.max(selection.head, next.head);
+            state.doc.iterate(from, to, (node, pos) => {
                 if (node.type.isSelectable && state.isAtom(node.type))
                     next = GardSelection.node(pos, node);
-                if (node.isPlot)
-                    return !node.type.isolating;
+                if (node.isPlot && node.type.isolating && !(pos < from && pos + node.length > to))
+                    return false;
             });
+        }
         return setSelection(extend ? extendSel(selection, next) : next);
     }
 };
@@ -1569,4 +1576,4 @@ const Menu = /*@__PURE__*/(function (Menu) {
     Menu.resolve = resolve;
 ;return Menu})({});
 
-export { Command, Menu, autoJoinBlocks, canAddMarkInRange, clearNonFitting, deleteBackward, deleteEmptyPlot, deleteForward, deleteLine, deleteSelection, deleteToLineEnd, deleteUnit, deleteWord, doUnwrapBlock, enter, enterInCode, findUnwrappable, findWrappable, insertLineBreak, insertText, joinBackward, joinBlocks, joinForward, joinListItems, killToLineEnd, liftEmptyBlock, liftTextblock, listIsActive, moveByLine, moveByPage, moveByUnit, moveByWord, moveToDocSide, moveToLineSide, moveToTextblockSide, redo, selectAll, selectedTextblocks, setAlignment, setDirection, setTextblockType, splitTextblock, toggleBlock, toggleEmphasis, toggleList, toggleMark, toggleStrong, toggleUnderline, transposeChars, undo, unwrapBlock, wrapBlock, wrapBlockRange, yankKilled };
+export { Command, Menu, autoJoinBlocks, canAddMarkInRange, clearNonFitting, createTextblock, deleteBackward, deleteEmptyPlot, deleteForward, deleteLine, deleteSelection, deleteToLineEnd, deleteUnit, deleteWord, doUnwrapBlock, enter, enterInCode, findUnwrappable, findWrappable, insertLineBreak, insertText, joinBackward, joinBlocks, joinForward, joinListItems, killToLineEnd, liftEmptyBlock, liftTextblock, listIsActive, moveByLine, moveByPage, moveByUnit, moveByWord, moveToDocSide, moveToLineSide, moveToTextblockSide, redo, selectAll, selectedTextblocks, setAlignment, setDirection, setTextblockType, splitTextblock, toggleBlock, toggleEmphasis, toggleList, toggleMark, toggleStrong, toggleUnderline, transposeChars, undo, unwrapBlock, wrapBlock, wrapBlockRange, yankKilled };

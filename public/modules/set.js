@@ -329,7 +329,7 @@ class RangeSet extends Set {
         if (add)
             build.add(add, advance);
         advance(1e9);
-        return build.finish(this.next && this.next.modifyInner(add, filter));
+        return build.finish(this.next && this.next.modifyInner(undefined, filter));
     }
     compareRange(fromA, b, fromB, len, change) {
         if (this == b)

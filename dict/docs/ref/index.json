@@ -6454,5 +6454,25 @@
   "Return the position of all cells that overlap the given rectangle.": {
     "_translate": "返回所有与给定矩形重叠的单元格的位置。",
     "_note": ""
+  },
+  "Return the extent of the word around the given position and side or null if there is no word there.": {
+    "_translate": "返回给定位置和侧边周围的单词范围，如果该处没有单词则返回 null。",
+    "_note": ""
+  },
+  "Return the character group around the given position, if any. A group can be a word, a sequence of whitespace, or a group of non-word non-whitespace characters.": {
+    "_translate": "返回给定位置周围的字符组（如果存在）。一个组可以是一个单词、一段空白字符，或一组非单词非空白字符。",
+    "_note": ""
+  },
+  "When bias is non-zero, only match groups that include text at the given side of the position. When it is zero, prefer words on either side of the position, if the position is a group boundary.": {
+    "_translate": "当 <code>bias</code> 不为零时，仅匹配包含指定位置一侧文本的组。当它为零时，如果该位置是组边界，则优先匹配该位置两侧的单词。",
+    "_note": ""
+  },
+  "Unless both ends of the selection are in inline context, try to create a wrapping node that allows inline content at the start of the selection, and replace the selection with it, putting the cursor inside.": {
+    "_translate": "除非选区的两端均处于行内上下文，否则尝试创建一个允许在选区起始处包含行内内容的包装节点，并用该节点替换选区，将光标置于其中。",
+    "_note": ""
+  },
+  "The end position of the textblock.": {
+    "_translate": "文本块的结束位置。",
+    "_note": ""
   }
 }

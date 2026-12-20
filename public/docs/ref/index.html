@@ -1987,11 +1987,11 @@ addEventListener("load", function() {
 <div class="doc indent1">
 <p data-x-en="Data type used to describe document changes, as argument to ChangeSet.create or the changes field in a transaction spec. May take several forms:">用于描述文档更改的数据类型，作为 <a href="#doc.ChangeSet.create"><code>ChangeSet.create</code></a> 的参数或事务规范中的 <a href="#state.Transaction.Spec.changes"><code>changes</code> 字段</a>。可采取多种形式：</p>
 <ul>
-<li data-x-en="A Change object or array of such objects, which describe a precise set of changes. These put the responsibility for validity on the caller, and will not be checked until they are applied."><p>一个 <a href="#doc.ChangeSet.Change"><code>Change</code> 对象</a> 或此类对象的数组，用于描述一组精确的变更。这些变更将有效性验证的责任交由调用方承担，在应用之前不会进行检查。</p></li>
-<li data-x-en="A set of changes to be combined and then corrected, making sure they add up to a valid set."><p>一组需要合并并随后修正的更改，确保它们最终构成一个有效的集合。</p></li>
-<li data-x-en="An existing change set."><p>一个现有的变更集。</p></li>
+<li data-x-en="A Change object or array of such objects, which describe a precise set of changes. These put the responsibility for validity on the caller, and will not be checked until they are applied.">一个 <a href="#doc.ChangeSet.Change"><code>Change</code> 对象</a> 或此类对象的数组，用于描述一组精确的变更。这些变更将有效性验证的责任交由调用方承担，在应用之前不会进行检查。</li>
+<li data-x-en="A set of changes to be combined and then corrected, making sure they add up to a valid set.">一组需要合并并随后进行修正的更改，确保它们最终构成一个有效的集合。</li>
+<li data-x-en="An existing change set.">一个现有的变更集。</li>
 <li data-x-en="A fitted change."><p>一个<a href="#doc.ChangeSet.FittedChange">拟合变更</a>。</p></li>
-<li data-x-en="A group of change specs to resolve and merge."><p>一组待解决并<a href="#doc.ChangeSet.merge">合并</a>的变更规范。</p></li>
+<li data-x-en="A group of change specs to resolve and merge.">一组用于解决和<a href="#doc.ChangeSet.merge">合并</a>的变更规范。</li>
 </ul>
 <p data-x-en="All document positions in a given group of change specs refer to the document at the start of the change.">给定变更规范组中的所有文档位置均指变更开始时的文档。</p>
 </div>
@@ -2723,11 +2723,24 @@ addEventListener("load", function() {
 </div>
 <pre class="refcode">  <a href="#state.GardState.wordAt" class="def" id="state.GardState.wordAt">wordAt</a>(
     <a href="#state.GardState.wordAt.pos" class="def" id="state.GardState.wordAt.pos">pos</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
-    <a href="#state.GardState.wordAt.bias" class="def" id="state.GardState.wordAt.bias">bias</a>: <span class="literal">1</span> | <span class="literal">-1</span> = 1
-  ): <a href="#state.GardSelection.Text" class="ref">GardSelection.Text</a> | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
+    <a href="#state.GardState.wordAt.bias" class="def" id="state.GardState.wordAt.bias">bias</a>: <span class="literal">0</span> | <span class="literal">1</span> | <span class="literal">-1</span>
+  ): {<a href="#state.GardState.wordAt.returns.from" class="def" id="state.GardState.wordAt.returns.from">from</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>, <a href="#state.GardState.wordAt.returns.to" class="def" id="state.GardState.wordAt.returns.to">to</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>} | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
 </pre>
 <div class="doc indent2">
-<p data-x-en="Return the extent of the word around the given position, as a text selection, or null if there is no word there.">返回给定位置周围单词的范围，作为文本选择；如果该位置没有单词，则返回 null。</p>
+<p data-x-en="Return the extent of the word around the given position and side or null if there is no word there.">返回给定位置和侧边周围的单词范围，如果该处没有单词则返回 null。</p>
+</div>
+<pre class="refcode">  <a href="#state.GardState.groupAt" class="def" id="state.GardState.groupAt">groupAt</a>(
+    <a href="#state.GardState.groupAt.pos" class="def" id="state.GardState.groupAt.pos">pos</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
+    <a href="#state.GardState.groupAt.bias" class="def" id="state.GardState.groupAt.bias">bias</a>: <span class="literal">0</span> | <span class="literal">1</span> | <span class="literal">-1</span> = 0
+  ): {
+    <a href="#state.GardState.groupAt.returns.from" class="def" id="state.GardState.groupAt.returns.from">from</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
+    <a href="#state.GardState.groupAt.returns.to" class="def" id="state.GardState.groupAt.returns.to">to</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
+    <a href="#state.GardState.groupAt.returns.type" class="def" id="state.GardState.groupAt.returns.type">type</a>: <span class="literal">"word"</span> | <span class="literal">"space"</span> | <span class="literal">"other"</span>
+  } | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="Return the character group around the given position, if any. A group can be a word, a sequence of whitespace, or a group of non-word non-whitespace characters.">返回给定位置周围的字符组（如果存在）。一个组可以是一个单词、一段空白字符，或一组非单词非空白字符。</p>
+<p data-x-en="When bias is non-zero, only match groups that include text at the given side of the position. When it is zero, prefer words on either side of the position, if the position is a group boundary.">当 <code>bias</code> 不为零时，仅匹配包含指定位置一侧文本的组。当它为零时，如果该位置是组边界，则优先匹配该位置两侧的单词。</p>
 </div>
 <pre class="refcode">  <a href="#state.GardState.parseRules" class="def" id="state.GardState.parseRules">parseRules</a>: <a href="#doc.parse.Rule.Set" class="ref">parse.Rule.Set</a>
 </pre>
@@ -2760,8 +2773,8 @@ addEventListener("load", function() {
 <pre class="refcode">  <a href="#state.GardState.Spec.doc" class="def" id="state.GardState.Spec.doc">doc</a>?: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String">string</a> |
     <a href="#doc.Node.JSON" class="ref">Node.JSON</a> |
     <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a> |
-    <a class="ref" href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement">HTMLElement</a> |
     <a class="ref" href="https://developer.mozilla.org/en/docs/DOM/document.createDocumentFragment">DocumentFragment</a> |
+    <a class="ref" href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement">HTMLElement</a> |
     ((<a href="#state.GardState.Spec.doc.schema" class="def" id="state.GardState.Spec.doc.schema">schema</a>: <a href="#doc.Schema" class="ref">Schema</a>) =&gt; <a href="#doc.Plot.Doc" class="ref">Plot.Doc</a>)
 </pre>
 <div class="doc indent2">
@@ -3902,6 +3915,11 @@ addEventListener("load", function() {
 <div class="doc indent2">
 <p data-x-en="The text in the block. Non-text leaf nodes and nodes with block content will be replaced by a single 0xfffc character in this string.">块中的文本。非文本叶节点和具有块内容的节点将在此字符串中由单个 <code>0xfffc</code> 字符替换。</p>
 </div>
+<pre class="refcode">  <a href="#state.TextblockMap.end" class="def" id="state.TextblockMap.end">end</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>
+</pre>
+<div class="doc indent2">
+<p data-x-en="The end position of the textblock.">文本块的结束位置。</p>
+</div>
 <pre class="refcode">  <a href="#state.TextblockMap.order" class="def" id="state.TextblockMap.order">order</a>: <span class="keyword">readonly</span> <a href="#state.BidiSpan" class="ref">BidiSpan</a>[]
 </pre>
 <div class="doc indent2">
@@ -4346,7 +4364,11 @@ addEventListener("load", function() {
 </div>
 <pre class="refcode">  <span class="keyword">static</span> <a href="#editor.Wordgard.scrollHandler" class="def" id="editor.Wordgard.scrollHandler">scrollHandler</a>: <a href="#state.GardState.Facet" class="ref">GardState.Facet</a>&lt;(
     <a href="#editor.Wordgard.scrollHandler.wg" class="def" id="editor.Wordgard.scrollHandler.wg">wg</a>: <a href="#editor.Wordgard" class="ref">Wordgard</a>,
-    <a href="#editor.Wordgard.scrollHandler.target" class="def" id="editor.Wordgard.scrollHandler.target">target</a>: {<a href="#editor.Wordgard.scrollHandler.target.from" class="def" id="editor.Wordgard.scrollHandler.target.from">from</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>, <a href="#editor.Wordgard.scrollHandler.target.to" class="def" id="editor.Wordgard.scrollHandler.target.to">to</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>} &amp; <a href="#editor.Wordgard.ScrollSpec" class="ref">Wordgard.ScrollSpec</a>
+    <a href="#editor.Wordgard.scrollHandler.target" class="def" id="editor.Wordgard.scrollHandler.target">target</a>: {
+      <a href="#editor.Wordgard.scrollHandler.target.from" class="def" id="editor.Wordgard.scrollHandler.target.from">from</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
+      <a href="#editor.Wordgard.scrollHandler.target.to" class="def" id="editor.Wordgard.scrollHandler.target.to">to</a>: <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>,
+      <a href="#editor.Wordgard.scrollHandler.target.spec" class="def" id="editor.Wordgard.scrollHandler.target.spec">spec</a>: <a class="ref" href="https://www.typescriptlang.org/docs/handbook/utility-types.html#requiredtype">Required</a>&lt;<a href="#editor.Wordgard.ScrollSpec" class="ref">Wordgard.ScrollSpec</a>&gt;
+    }
   ) =&gt; <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>&gt;
 </pre>
 <div class="doc indent2">
@@ -4500,12 +4522,12 @@ addEventListener("load", function() {
 <div class="doc indent1">
 <p data-x-en="Options passed to Wordgard.scrollIntoView.">传递给 <a href="#editor.Wordgard.scrollIntoView"><code>Wordgard.scrollIntoView</code></a> 的选项。</p>
 </div>
-<pre class="refcode">  <a href="#editor.Wordgard.ScrollSpec.y" class="def" id="editor.Wordgard.ScrollSpec.y">y</a>?: <span class="literal">"center"</span> | <span class="literal">"start"</span> | <span class="literal">"end"</span> | <span class="literal">"nearest"</span>
+<pre class="refcode">  <a href="#editor.Wordgard.ScrollSpec.y" class="def" id="editor.Wordgard.ScrollSpec.y">y</a>?: <span class="literal">"start"</span> | <span class="literal">"end"</span> | <span class="literal">"nearest"</span> | <span class="literal">"center"</span>
 </pre>
 <div class="doc indent2">
 <p data-x-en="By default (&quot;nearest&quot;) the position will be vertically scrolled only the minimal amount required to move the given position into view. You can set this to &quot;start&quot; to move it to the top of the editor, &quot;end&quot; to move it to the bottom, or &quot;center&quot; to move it to the center.">默认情况下（<code>"nearest"</code>），位置将仅垂直滚动使给定位置进入视图所需的最小距离。您可以将其设置为 <code>"start"</code> 以将其移至编辑器顶部，设置为 <code>"end"</code> 以移至底部，或设置为 <code>"center"</code> 以移至中心。</p>
 </div>
-<pre class="refcode">  <a href="#editor.Wordgard.ScrollSpec.x" class="def" id="editor.Wordgard.ScrollSpec.x">x</a>?: <span class="literal">"center"</span> | <span class="literal">"start"</span> | <span class="literal">"end"</span> | <span class="literal">"nearest"</span>
+<pre class="refcode">  <a href="#editor.Wordgard.ScrollSpec.x" class="def" id="editor.Wordgard.ScrollSpec.x">x</a>?: <span class="literal">"start"</span> | <span class="literal">"end"</span> | <span class="literal">"nearest"</span> | <span class="literal">"center"</span>
 </pre>
 <div class="doc indent2">
 <p data-x-en="Effect similar to y, but for the horizontal scroll position.">效果与 <code>y</code> 类似，但用于水平滚动位置。</p>
@@ -6788,7 +6810,7 @@ addEventListener("load", function() {
 <p data-x-en="If the selection is in a block of the given type, unwap it. Otherwise, try to wrap the selected blocks in such a tag.">如果所选内容位于指定类型的块中，则取消包装。否则，尝试用该标签包装所选块。</p>
 </div>
 <pre class="refcode"><a href="#command.setAlignment" class="def" id="command.setAlignment">setAlignment</a>: <a href="#command.Command.Pure" class="ref">Command.Pure</a>&lt;
-  <span class="literal">"center"</span> | <span class="literal">"start"</span> | <span class="literal">"end"</span> | <span class="literal">"left"</span> | <span class="literal">"right"</span> | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
+  <span class="literal">"start"</span> | <span class="literal">"end"</span> | <span class="literal">"center"</span> | <span class="literal">"left"</span> | <span class="literal">"right"</span> | <a class="prim" href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/null">null</a>
 &gt;
 </pre>
 <div class="doc indent1">
@@ -6859,6 +6881,11 @@ addEventListener("load", function() {
 </pre>
 <div class="doc indent1">
 <p data-x-en="Split the textblock at the cursor position, if any. If the textblock is the first child of a list item, also split that item, unless splitListItem is false.">在光标位置（如有）拆分文本块。如果该文本块是列表项的第一个子元素，则同时拆分该项，除非 <code>splitListItem</code> 为 false。</p>
+</div>
+<pre class="refcode"><a href="#command.createTextblock" class="def" id="command.createTextblock">createTextblock</a>(<a href="#command.createTextblock.state" class="def" id="command.createTextblock.state">state</a>: <a href="#state.GardState" class="ref">GardState</a>): <span class="literal">false</span> | <a href="#state.Transaction.Spec" class="ref">Transaction.Spec</a>
+</pre>
+<div class="doc indent1">
+<p data-x-en="Unless both ends of the selection are in inline context, try to create a wrapping node that allows inline content at the start of the selection, and replace the selection with it, putting the cursor inside.">除非选区的两端均处于行内上下文，否则尝试创建一个允许在选区起始处包含行内内容的包装节点，并用该节点替换选区，将光标置于其中。</p>
 </div>
 <pre class="refcode"><a href="#command.enterInCode" class="def" id="command.enterInCode">enterInCode</a>(<a href="#command.enterInCode.state" class="def" id="command.enterInCode.state">state</a>: <a href="#state.GardState" class="ref">GardState</a>): <span class="literal">false</span> | <a href="#state.Transaction.Spec" class="ref">Transaction.Spec</a>
 </pre>
@@ -7126,7 +7153,7 @@ addEventListener("load", function() {
 <div class="doc indent1">
 <p data-x-en="A horizontal separator. Part of the Content group. Renders as <hr>.">水平分隔线。属于 <a href="#doc.Node.Group.Content"><code>Content</code></a> 组。渲染为 <code>&lt;hr&gt;</code>。</p>
 </div>
-<pre class="refcode"><a href="#types.Alignment" class="def" id="types.Alignment">Alignment</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>&lt;<span class="literal">"center"</span> | <span class="literal">"end"</span>&gt;
+<pre class="refcode"><a href="#types.Alignment" class="def" id="types.Alignment">Alignment</a>: <a href="#doc.Mark.Type" class="ref">Mark.Type</a>&lt;<span class="literal">"end"</span> | <span class="literal">"center"</span>&gt;
 </pre>
 <div class="doc indent1">
 <p data-x-en="Text alignment. Applies to any textblock or figure. Not having this mark implies aligning to the start of the block. Renders as a text-align style.">文本对齐。适用于任何文本块或图形。未设置此标记表示将文本对齐到块的起始位置。渲染为 `<code>text-align</code>` 样式。</p>
@@ -8370,7 +8397,7 @@ addEventListener("load", function() {
 <p data-x-en="The phrase set for the core package and basic menu items.">为核心包和基本菜单项设置的短语。</p>
 </div>
 <pre class="refcode"><a href="#phrases.imagePhrases" class="def" id="phrases.imagePhrases">imagePhrases</a>: <a href="#phrases.PhraseSet" class="ref">PhraseSet</a>&lt;
-  <span class="literal">"figure"</span> | <span class="literal">"auto"</span> | <span class="literal">"width"</span> | <span class="literal">"cancel"</span> | <span class="literal">"group_image"</span> |
+  <span class="literal">"auto"</span> | <span class="literal">"width"</span> | <span class="literal">"cancel"</span> | <span class="literal">"figure"</span> | <span class="literal">"group_image"</span> |
     <span class="literal">"insert_image"</span> | <span class="literal">"update_image"</span> | <span class="literal">"update"</span> | <span class="literal">"insert"</span> | <span class="literal">"inline"</span> |
     <span class="literal">"figure_center"</span> | <span class="literal">"figure_end"</span> | <span class="literal">"captioned"</span> | <span class="literal">"image_style"</span> | <span class="literal">"uploading"</span> |
     <span class="literal">"upload_failed"</span> | <span class="literal">"resize_up"</span> | <span class="literal">"resize_down"</span> |

@@ -19,7 +19,7 @@ const Brackets = /*@__PURE__*/(() => {
     return result;
 })();
 const BracketStack = [];
-function charType(ch) {
+function charType$1(ch) {
     return ch <= 0xf7 ? LowTypes[ch] :
         0x590 <= ch && ch <= 0x5f4 ? 2 :
             0x600 <= ch && ch <= 0x6f9 ? ArabicTypes[ch - 0x600] :
@@ -57,7 +57,7 @@ class BidiSpan {
         return maybe;
     }
     static strongDir(ch) {
-        let type = charType(ch);
+        let type = charType$1(ch);
         if (type == 1)
             return true;
         if (type == 2 || type == 4)
@@ -71,7 +71,7 @@ function computeCharTypes(line, rFrom, rTo, isolates, outerType) {
         let from = iI ? isolates[iI - 1].to : rFrom, to = iI < isolates.length ? isolates[iI].from : rTo;
         let prevType = iI ? 256 : outerType;
         for (let i = from, prev = prevType, prevStrong = prevType; i < to; i++) {
-            let type = charType(line.charCodeAt(i));
+            let type = charType$1(line.charCodeAt(i));
             if (type == 512)
                 type = prev;
             else if (type == 8 && prevStrong == 4)
@@ -353,6 +353,7 @@ class TextblockMap {
         this.config = config;
         this.sections = sections;
     }
+    get end() { return this.start + this.node.contentLength; }
     get order() {
         return this._order || (this._order = computeOrder(this.text, this.ltr, []));
     }
@@ -409,9 +410,9 @@ class TextblockMap {
                 idx += len;
             }
             else if (flag == 1) {
-                off = Math.max(0, off - len);
-                if (off < 0)
+                if (off < len)
                     return idx;
+                off -= len;
                 idx++;
             }
             else {
@@ -443,7 +444,7 @@ class TextblockMap {
         }
         return off;
     }
-    moveVisually(start, side, forward, skipped) {
+    moveVisually(start, side, forward) {
         if (!this.text.length)
             return null;
         let startIndex = this.toIndex(start), { order, ltr } = this, spanI;
@@ -472,10 +473,8 @@ class TextblockMap {
             return null;
         if (nextIndex < span.from || nextIndex > span.to)
             nextIndex = spanEnd;
-        if (skipped)
-            skipped[0] = this.text.slice(Math.min(startIndex, nextIndex), Math.max(startIndex, nextIndex));
-        let nextSpan = spanI == (forward ? order.length - 1 : 0) ? null : order[spanI + (forward ? 1 : -1)];
         if (nextIndex == spanEnd) {
+            let nextSpan = spanI == (forward ? order.length - 1 : 0) ? null : order[spanI + (forward ? 1 : -1)];
             if (!nextSpan)
                 return forward ? { pos: this.start + this.node.contentLength, side: 1 }
                     : { pos: this.start, side: -1 };
@@ -484,39 +483,6 @@ class TextblockMap {
                     side: nextSpan.forward(forward, this.ltr) ? 1 : -1 };
         }
         return { pos: this.fromIndex(nextIndex), side: nextIndex != spanEnd ? 1 : span.forward(forward, ltr) ? -1 : 1 };
-    }
-    skipWord(start, side, forward, visually) {
-        let word = "", skipped = [""], cur = null;
-        let history = new Map();
-        for (;;) {
-            let next, char, from = cur ? cur.pos : start;
-            if (visually) {
-                next = this.moveVisually(from, cur ? cur.side : side, forward, skipped);
-                char = skipped[0];
-            }
-            else {
-                next = this.moveLogically(from, forward);
-                char = next ? this.text.slice(Math.min(next.pos, from), Math.max(next.pos, from)) : "";
-            }
-            if (!next)
-                break;
-            if (/\p{L}|\p{N}/u.test(char)) {
-                if (forward)
-                    word += char;
-                else
-                    word = skipped[0] + word;
-                history.set(word.length, next);
-            }
-            else if (word) {
-                break;
-            }
-            cur = next;
-        }
-        if (!word)
-            return null;
-        if (!Intl.Segmenter)
-            return cur;        let segments = [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(word)];
-        return history.get(segments[forward ? 0 : segments.length - 1].segment.length) || cur;
     }
     moveLogically(start, forward) {
         let index = this.toIndex(start);
@@ -594,7 +560,7 @@ class GardSelection {
         return GardSelection.Text.createInner(pos, pos, side, true, goalColumn);
     }
     static near(cx, pos, side = 1, bias = 1) {
-        let norm = findNormalAt(cx, pos, bias ?? side, side);
+        let norm = findNormalAt(cx, pos, bias, side);
         return GardSelection.cursor(norm.pos, norm.side);
     }
     static range(anchor, head, headSide, goalColumn) {
@@ -887,73 +853,110 @@ function findNormalAt(cx, pos, bias, defaultSide) {
 }
 function skipWord(cx, start, side, forward) {
     let last = null;
+    let block = null;
     for (let pos = start, visually = cx.config.visualCursorMotion;;) {
-        let block = cx.doc.resolve(pos).textblockParent;
+        if (pos < 0 || pos > cx.doc.length)
+            return last;
+        if (block && (pos < block.start || pos > block.end)) {
+            block = null;
+            side = forward ? -1 : 1;
+        }
+        if (!block) {
+            let textblock = cx.doc.resolve(pos).textblockParent;
+            block = textblock && TextblockMap.get(cx, textblock.start, textblock.node);
+        }
         if (!block) {
             let next = scanNormalFrom(cx, pos, side, forward);
             if (!next)
                 return last;
             ({ pos, side } = next);
         }
+        else if (visually) {
+            let index = block.toIndex(pos);
+            let spanI = BidiSpan.find(block.order, index, side), span = block.order[spanI];
+            if (forward && index == span.side(true, block.ltr)) {
+                if (spanI == block.order.length - 1) {
+                    pos = block.end + 1;
+                    continue;
+                }
+                span = block.order[++spanI];
+                pos = block.fromIndex(span.side(false, block.ltr));
+            }
+            else if (!forward && index == span.side(false, block.ltr)) {
+                if (!spanI) {
+                    pos = block.start - 1;
+                    continue;
+                }
+                span = block.order[--spanI];
+                pos = block.fromIndex(span.side(true, block.ltr));
+            }
+            let dir = (span.ltr == block.ltr) == forward ? 1 : -1;
+            let group = groupAt(block, pos, dir);
+            if (!group) {
+                pos = forward ? block.end + 1 : block.start - 1;
+            }
+            else {
+                let end = dir < 0 ? Math.max(block.fromIndex(span.from), group.from) : Math.min(block.fromIndex(span.to), group.to);
+                pos = end;
+                side = -dir;
+                last = { pos, side };
+                if (group.type == "word")
+                    return last;
+            }
+        }
         else {
-            let map = TextblockMap.get(cx, block.start, block.node);
-            let next = map.skipWord(pos, side, forward, visually);
-            if (next)
-                return next;
-            if (!block.parent)
-                return last;
-            let end = forward ? { pos: block.end, side: 1 } : { pos: block.start, side: -1 };
-            if (end.pos != start)
-                last = end;
-            pos = forward ? block.after : block.before;
+            let group = groupAt(block, pos, forward ? 1 : -1);
+            if (!group) {
+                pos = forward ? block.end + 1 : block.start - 1;
+            }
+            else {
+                pos = forward ? group.to : group.from;
+                side = forward ? -1 : 1;
+                last = { pos, side };
+                if (group.type == "word")
+                    return last;
+            }
         }
     }
 }
-function wordAt(state, pos, bias) {
-    let res = state.doc.resolve(pos);
-    if (!res.parent.node.inlineContent)
+function charType(ch) {
+    return ch == "\ufffc" ? null : /\s/.test(ch) ? "space" : /\p{L}|\p{N}/u.test(ch) ? "word" : "other";
+}
+function groupAt(block, pos, bias) {
+    let index = block.toIndex(pos);
+    let typeBefore = index == 0 ? null : charType(block.text[index - 1]);
+    let typeAfter = index == block.text.length ? null : charType(block.text[index]);
+    let type;
+    if (typeBefore == typeAfter || bias < 0) {
+        type = typeBefore;
+    }
+    else if (bias > 0) {
+        type = typeAfter;
+    }
+    else {
+        type = typeBefore == "word" || typeAfter == "word" ? "word"
+            : !typeBefore ? typeAfter : !typeAfter ? typeBefore : "other";
+    }
+    if (!type)
         return null;
-    let start = pos, end = pos, text = "";
-    scanBack: for (let i = res.index - (res.inText ? 0 : 1), cur = res.nodeBefore; cur;) {
-        if (!cur.is(Leaf.Text))
-            break;
-        for (let j = cur.length; j > 0;) {
-            let next = findClusterBreak(cur.param, j, false);
-            let ch = cur.param.slice(next, j);
-            if (!/\p{L}|\p{N}/u.test(ch))
-                break scanBack;
-            text = ch + text;
-            start -= (j - next);
-            j = next;
-        }
-        if (!i)
-            break;
-        cur = res.parent.content[--i];
+    if (type != "space" && Intl.Segmenter) {
+        let before = /[^\s\ufffc]*$/.exec(block.text.slice(0, index));
+        let after = /^[^\s\ufffc]*/.exec(block.text.slice(index));
+        let base = pos - before[0].length;
+        let segments = new Intl.Segmenter(undefined, { granularity: "word" }).segment(before[0] + after[0]);
+        for (let seg of segments)
+            if (seg.isWordLike) {
+                let from = seg.index + base, to = from + seg.segment.length;
+                if (to >= pos && from <= pos && (!bias || (bias < 0 ? from < pos : to > pos)))
+                    return { from, to, type: "word" };
+            }
     }
-    scanForward: for (let i = res.index + 1, cur = res.nodeAfter; cur;) {
-        if (!cur.is(Leaf.Text))
-            break;
-        for (let j = 0; j < cur.length;) {
-            let next = findClusterBreak(cur.param, j, true);
-            let ch = cur.param.slice(j, next);
-            if (!/\p{L}|\p{N}/u.test(ch))
-                break scanForward;
-            text += ch;
-            end += (next - j);
-            j = next;
-        }
-        if (i == res.parent.content.length)
-            break;
-        cur = res.parent.content[i++];
-    }
-    if (!Intl.Segmenter)
-        return GardSelection.undirectionalRange(start, end);
-    let best = null, local = pos - start;
-    for (let segment of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)) {
-        if (segment.isWordLike && segment.index <= local && segment.index + segment.segment.length >= local && (!best || bias > 0))
-            best = segment;
-    }
-    return best ? GardSelection.undirectionalRange(start + best.index, start + best.index + best.segment.length) : null;
+    let startI = index, endI = index;
+    while (startI > 0 && charType(block.text[startI - 1]) == type)
+        startI--;
+    while (endI < block.text.length && charType(block.text[endI]) == type)
+        endI++;
+    return startI < endI ? { from: pos - (index - startI), to: pos + (endI - index), type } : null;
 }
 
 function debugString(value) {
@@ -1161,7 +1164,7 @@ function resolveTransactionInner(state, after, spec) {
     if (after && !sequential) {
         if (selection) {
             let { a, b } = ChangeSet.transform(state.doc, after, changes);
-            selection = selection.map(a, selCx(state.config, doc, changes));
+            selection = selection.map(a, selCx(state.config, doc, a));
             changes = b;
         }
         else {
@@ -1405,8 +1408,13 @@ class GardState {
     get textLTR() { return this.config.textLTR; }
     textblockLTR(plot) { return this.config.textblockLTR(plot); }
     isAtom(type) { return this.config.isAtom(type); }
-    wordAt(pos, bias = 1) {
-        return wordAt(this, pos, bias);
+    wordAt(pos, bias) {
+        let group = this.groupAt(pos, bias);
+        return group && group.type == "word" ? group : null;
+    }
+    groupAt(pos, bias = 0) {
+        let block = this.doc.resolve(pos).textblockParent;
+        return block && groupAt(this.textblockMap(block), pos, bias);
     }
     get parseRules() { return this.field(parseRules, false); }
     static reconfigure = /*@__PURE__*/Transaction.Effect.define({ name: "reconfigure" });

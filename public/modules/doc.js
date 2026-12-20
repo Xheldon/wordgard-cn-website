@@ -381,9 +381,10 @@ function toDOM(elt, doc) {
     }
     else {
         let dom = elt.outerDOM(doc);
+        let target = elt.tagName == "template" ? dom.content : dom;
         for (let ch of elt.children)
             if (ch !== 0)
-                dom.appendChild(toDOM(ch, doc));
+                target.appendChild(toDOM(ch, doc));
         return dom;
     }
 }
@@ -897,12 +898,14 @@ class Pos {
     }
     get doc() { return this.parent.doc; }
     marks(across) {
-        if (this.inText && (!across || across.pos == this.pos))
+        if (across && across.pos == this.pos)
+            across = undefined;
+        if (this.inText && !across)
             return this.parent.content[this.index].tag.marks;
         let [from, to] = !across ? [this, this] : across.pos > this.pos ? [this, across] : [across, this];
         if (!from.parent.node.inlineContent || !to.parent.node.inlineContent)
             return Mark.none;
-        let before = from.nodeBefore, after = to.nodeAfter;
+        let before = across ? from.nodeAfter : from.nodeBefore, after = to.nodeAfter;
         let [main, sec] = before ? [before.tag.marks, after ? after.tag.marks : none] : [after ? after.tag.marks : none, none];
         return main.filter(p => p.spanning && (p.type.inclusive || p.isInSet(sec)));
     }
@@ -2124,14 +2127,18 @@ function combineModifications(a, b) {
     }
     return result.length ? result : null;
 }
-function transformModifications(mods, over) {
+function transformModifications(mods, over, before) {
     if (!mods || !over)
         return mods;
     let result = [];
     for (let mod of mods) {
         let other = over.find(m => m.type == mod.type), { set } = mod.type;
-        if (!other) {
+        if (!other || !before && mod.type.set) {
             result.push(mod);
+        }
+        else if (!before) {
+            if (mod.add !== Clear || other.add === Clear)
+                result.push(new Modification(mod.type, other.add, mod.add));
         }
         else if (set) {
             let plus = subtractSet(subtractSet(mod.add, other.add, set), other.rem, set);
@@ -2139,8 +2146,8 @@ function transformModifications(mods, over) {
             if (plus.length || minus.length)
                 result.push(new Modification(mod.type, minus, plus));
         }
-        else if (mod.add !== Clear && other.add === Clear && !compareDeep(mod.add, other.rem)) {
-            result.push(mod);
+        else if (mod.add !== Clear && other.add === Clear) {
+            result.push(new Modification(mod.type, Clear, mod.add));
         }
     }
     return result.length ? result : null;
@@ -2305,9 +2312,7 @@ class ChangeSet {
         let { sections, data } = compose(this.sections, other.sections, this.data, other.data);
         return new ChangeSet(sections, data);
     }
-    merge(doc, other) {
-        return this.empty ? other : other.empty ? this : this.compose(other.transform(doc, this));
-    }
+    merge(doc, other) { return merge(doc, this, other, true); }
     invert(doc) {
         let sections = [], data = [];
         for (let i = 0, iS = 0, pos = 0; iS < this.sections.length; iS += 2, i++) {
@@ -2523,7 +2528,7 @@ function sliceLen(tokens) {
 function isArray(val) { return Array.isArray(val); }
 function createChangeSet(doc, spec) {
     if (isArray(spec))
-        return createPrecise(doc, spec, false);
+        return createPrecise(doc, spec);
     if (spec instanceof ChangeSet)
         return spec;
     if ("merge" in spec) {
@@ -2539,10 +2544,10 @@ function createChangeSet(doc, spec) {
         return fitChange(doc, from, to ?? from, fit instanceof Slice ? fit : Slice.of(fit));
     }
     if ("correct" in spec)
-        return createPrecise(doc, isArray(spec.correct) ? spec.correct : [spec.correct], true);
-    return createPrecise(doc, [spec], false);
+        return createPrecise(doc, isArray(spec.correct) ? spec.correct : [spec.correct]).correct(doc);
+    return createPrecise(doc, [spec]);
 }
-function createPrecise(doc, changes, correct) {
+function createPrecise(doc, changes) {
     let at = 0;
     for (let change of changes) {
         if (change.from < at) {
@@ -2628,7 +2633,7 @@ function createPrecise(doc, changes, correct) {
     if (sectionPos < doc.length)
         addSection(sections, data, doc.length - sectionPos, -1, null);
     let set = ChangeSet.new(sections, data);
-    return spilled.length ? set.merge(doc, createPrecise(doc, spilled, false)) : correct ? set.correct(doc) : set;
+    return spilled.length ? merge(doc, set, createPrecise(doc, spilled), false) : set;
 }
 function transform(setA, setB, doc, before, fit) {
     if (setA.length != doc.length || setB.length != doc.length)
@@ -2640,7 +2645,7 @@ function transform(setA, setB, doc, before, fit) {
     for (let inserted = -1;;) {
         if (a.keep && b.keep) {
             let len = Math.min(a.len, b.len);
-            let mods = before ? transformModifications(a.mods, b.mods) : a.mods;
+            let mods = transformModifications(a.mods, b.mods, before);
             addSection(sections, data, len, mods ? -2 : -1, mods);
             a.forward(len);
             b.forward(len);
@@ -2705,6 +2710,14 @@ function transform(setA, setB, doc, before, fit) {
             };
         }
     }
+}
+function merge(doc, a, b, fit) {
+    if (a.empty)
+        return b;
+    if (b.empty)
+        return a;
+    let tr = transform(b, a, doc, false, fit);
+    return a.compose(fit && tr.fix ? tr.set.compose(tr.fix) : tr.set);
 }
 function compose(sectionsA, sectionsB, dataA, dataB) {
     let sections = [], data = dataA ? [] : null;
@@ -2935,11 +2948,16 @@ class ChangeFitter {
         }
         else if (this.stack.length > 1) {
             let { top } = this;
-            if (top.flags & 1)
-                this.patch(0, this.schema.createDefault(top.type));
-            this.stack.pop();
-            if (inserting)
-                this.stackDelta--;
+            if (top.flags & 4) {
+                this.patch(1);
+            }
+            else {
+                if (top.flags & 1)
+                    this.patch(0, this.schema.createDefault(top.type));
+                this.stack.pop();
+                if (inserting)
+                    this.stackDelta--;
+            }
         }
         else {
             this.patch(1);
@@ -3081,7 +3099,7 @@ function addSection(sections, data, len, ins, value, forceJoin = false) {
 function isFitBarrier(plot) {
     return plot.isolating || plot.isInline;
 }
-function finishFit(doc, from, to, tokens) {
+function finishFit(doc, from, to, tokens, floor = -1) {
     let deltaTokens = 0;
     for (let t of tokens) {
         if (t.tokenType == Token.Type.Open)
@@ -3097,7 +3115,7 @@ function finishFit(doc, from, to, tokens) {
     }
     while (end.parent.type.isInline)
         end = end.parent.posAfter;
-    if (end.parent.type.inlineContent)
+    if (end.parent.type.inlineContent && end.parent.parent)
         end = end.parent.posAfter;
     let joinPos = end.pos;
     while (deltaTokens < deltaEnd && end.isAtEnd(end.parent) && end.parent.parent) {
@@ -3110,8 +3128,13 @@ function finishFit(doc, from, to, tokens) {
         addSection(sections, data, from.pos, -1, null);
         fitter.preserved(0, from.pos, false);
     }
+    let floorLevel = floor > -1 ? fitter.stack[fitter.stack.length - 1 - floor] : null;
+    if (floorLevel)
+        floorLevel.flags |= 4;
     addSection(sections, data, to.pos - from.pos, sliceLen(tokens), tokens);
     fitter.replaced(tokens, from.pos, to.pos);
+    if (floorLevel)
+        floorLevel.flags &= -5;
     if (joinPos > to.pos) {
         fitter.preserved(to.pos, joinPos, false);
         addSection(sections, data, joinPos - to.pos, -1, null);
@@ -3142,7 +3165,7 @@ function fitChange(doc, fromPos, toPos, slice) {
     let fitted = placeChange(doc, from, to, content, context);
     if (fitted.useContext)
         content = context.slice(0, fitted.useContext).reverse().concat(content);
-    return finishFit(doc, fitted.from, fitted.to, content);
+    return finishFit(doc, fitted.from, fitted.to, content, findFitFloor(fitted.from, slice));
 }
 function fitJoin(doc, from, to, slice) {
     let { parent } = from, { content, context } = slice;
@@ -3260,6 +3283,37 @@ function placeChange(doc, from, to, tokens, context) {
         }
     }
     return { from: from, to: to, useContext: 0 };
+}
+function getExcessAtomCloseTokens(slice) {
+    if (!slice.context.length)
+        return [];
+    let found = [], depth = 0, minDepth = 0;
+    for (let token of slice.content) {
+        if (token.tokenType == Token.Type.Open)
+            depth++;
+        else if (token.tokenType == Token.Type.Close)
+            minDepth = Math.min(--depth, minDepth);
+    }
+    for (let i = -1, index = slice.context.length - 1; i >= minDepth && index >= 0; i--, index--) {
+        let plot = slice.context[index];
+        if (plot.type.isolating)
+            found.push(plot.type);
+    }
+    return found;
+}
+function findFitFloor(from, slice) {
+    let excess;
+    for (let { parent } = from, off = 0; parent.parent; parent = parent.parent, off++) {
+        if (parent.type.isolating) {
+            if (!excess)
+                excess = getExcessAtomCloseTokens(slice);
+            if (excess.length && excess[0] == parent.type)
+                excess.shift();
+            else
+                return off;
+        }
+    }
+    return -1;
 }
 function fitDeletion(doc, from, to) {
     let toDepth = to.depth;
@@ -3554,8 +3608,8 @@ class ParseContext {
             if (!matched.has(rule.attribute)) {
                 let isStyle = /^style\//.test(rule.attribute);
                 let value = !isStyle ? elt.getAttribute(rule.attribute) :
-                    hasStyles ? style.getPropertyValue(rule.attribute.slice(6)) : "";
-                if (!value)
+                    hasStyles && style.getPropertyValue(rule.attribute.slice(6)) || null;
+                if (value == null)
                     continue;
                 let hasParam = Object.prototype.hasOwnProperty.call(rule, "param"), param = rule.param;
                 if (rule.readAttribute) {

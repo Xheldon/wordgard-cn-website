@@ -738,5 +738,361 @@
   "The new Wordgard.paste method can be used to initiate a paste into the editor.": {
     "_translate": "新的 <code>Wordgard.paste</code> 方法可用于在编辑器中启动粘贴操作。",
     "_note": ""
+  },
+  "pasteHandler is passed a ClipboardEvent instead of an InputEvent (again).": {
+    "_translate": "<code>pasteHandler</code> 接收的是 <code>ClipboardEvent</code> 而非 <code>InputEvent</code>（再次强调）。",
+    "_note": ""
+  },
+  "GardSelection.replacementRange no longer exists. Replacement should use the selection's ranges.": {
+    "_translate": "<code>GardSelection.replacementRange</code> 已不再存在。替换应使用选区的 ranges。",
+    "_note": ""
+  },
+  "Version 0.8.0 (2026-12-16)": {
+    "_translate": "版本 0.8.0（2026-12-16）",
+    "_note": ""
+  },
+  "Cell selections now store the extent of their head cell as their base range, rather than the range between their head and anchor cells.": {
+    "_translate": "单元格选择现在将其表头单元格的范围存储为基本范围，而不是其表头单元格和锚点单元格之间的范围。",
+    "_note": ""
+  },
+  "GardSelection.near no longer takes a goalColumn argument. Instead its fourth argument now gives the default search direction.": {
+    "_translate": "<code>GardSelection.near</code> 不再接受 <code>goalColumn</code> 参数。现在其第四个参数用于指定默认搜索方向。",
+    "_note": ""
+  },
+  "The refresh option to decoratePlots no longer supports returning a predicate.": {
+    "_translate": "<code>decoratePlots</code> 的 <code>refresh</code> 选项不再支持返回谓词。",
+    "_note": ""
+  },
+  "Mark.Spec.keepOnSplit now defaults to true.": {
+    "_translate": "<code>Mark.Spec.keepOnSplit</code> 现在默认为 true。",
+    "_note": ""
+  },
+  "CellSelection.between has been replaced with CellSelection.create, which takes the positions before the head/anchor cells, rather than the positions around them.": {
+    "_translate": "<code>CellSelection.between</code> 已被 <code>CellSelection.create</code> 取代，后者接受头/锚单元之前的位置，而不是围绕它们的位置。",
+    "_note": ""
+  },
+  "ChangeSet.Change and ChangeSet.Spec have been changed to be less implicit about how changes are combined. Fitted changes are now treated differently from precise changes, and merging different specs now needs to be made explicit by wrapping them in {merge: [...]}.": {
+    "_translate": "<code>ChangeSet.Change</code> 和 <code>ChangeSet.Spec</code> 已进行修改，以减少在组合变更时的隐式行为。适配变更现在与精确变更区别对待，合并不同的规范现在必须通过将其包装在 <code>{merge: [...]}</code> 中显式进行。",
+    "_note": ""
+  },
+  "Correction.check now takes both the old and the new document as arguments.": {
+    "_translate": "<code>Correction.check</code> 现在将旧文档和新文档都作为参数接收。",
+    "_note": ""
+  },
+  "GardState.wordAt now returns a {from, to} range rather than a selection object.": {
+    "_translate": "<code>GardState.wordAt</code> 现在返回一个 <code>{from, to}</code> 范围，而不是一个选择对象。",
+    "_note": ""
+  },
+  "Don't get stuck in composing state when the browser fails to fire a compositionend event.": {
+    "_translate": "当浏览器未能触发 compositionend 事件时，请勿停留在组合状态。",
+    "_note": ""
+  },
+  "Fix failure to call paste handlers with a custom selection active on Chrome.": {
+    "_translate": "修复在 Chrome 上使用自定义选区时无法调用粘贴处理程序的问题。",
+    "_note": ""
+  },
+  "Fix a regression in mapping range sets with adjacent replaced ranges.": {
+    "_translate": "修复在映射具有相邻替换范围的区间集时的回归问题。",
+    "_note": ""
+  },
+  "Fix a bug that caused disconnect to be called inappropriately on widgets in a node's inner structure whenever that node was changed.": {
+    "_translate": "修复了一个 bug，该 bug 导致每当节点发生变化时，会不适当地在其内部结构的组件上调用 <code>disconnect</code>。",
+    "_note": ""
+  },
+  "Fix an issue in the way commands like mergeCells determined whether any of the selected cells stuck out of the selected rectangle.": {
+    "_translate": "修复了诸如 <code>mergeCells</code> 等命令在判断所选单元格是否超出所选矩形范围时存在的问题。",
+    "_note": ""
+  },
+  "Make sure menubar drop-downs cover editor tooltips.": {
+    "_translate": "确保菜单栏下拉菜单覆盖编辑器工具提示。",
+    "_note": ""
+  },
+  "Fix an issue where point shape/attribute decorations would not be applied if the update starts right at that point.": {
+    "_translate": "修复了一个问题：如果更新恰好从该点开始，点形状/属性装饰将不会被应用。",
+    "_note": ""
+  },
+  "Fix a bug where a point set could still be mutated by a modify call that reused some of its chunks.": {
+    "_translate": "修复了一个 bug，该 bug 会导致点集在重用部分数据块时，仍可能通过 <code>modify</code> 调用被修改。",
+    "_note": ""
+  },
+  "Fix an issue where focusing the editor via the DOM sometimes reset its selection to the start of the document.": {
+    "_translate": "修复了一个通过 DOM 聚焦编辑器时，有时会将其选区重置为文档开头的问题。",
+    "_note": ""
+  },
+  "Don't blindly move selection to the editor after menu interactions that take focus.": {
+    "_translate": "在菜单交互获取焦点后，不要盲目地将选择移动到编辑器。",
+    "_note": ""
+  },
+  "Typing over, or inserting something like a table or line break, when a multi-range selection is active now deletes the content in the non-empty secondary ranges.": {
+    "_translate": "当多范围选择处于活动状态时，进行覆盖输入或插入表格、换行符等内容，现在会删除非空次要范围中的内容。",
+    "_note": ""
+  },
+  "Fix tooltips and the cursor to show up in the proper place when the editor is scaled.": {
+    "_translate": "修复工具提示和光标，使其在编辑器缩放时显示在正确的位置。",
+    "_note": ""
+  },
+  "Typing in front of an extending character will now move the cursor past that character, rather than back before the inserted text.": {
+    "_translate": "在扩展字符前输入时，光标现在将移至该字符之后，而不是回到插入文本之前。",
+    "_note": ""
+  },
+  "Add support for nested matching plots in decoratePlots.": {
+    "_translate": "在 <code>decoratePlots</code> 中添加对嵌套匹配图的支持。",
+    "_note": ""
+  },
+  "Allow moveVertically to create cursors between whitespace-preserving textblocks.": {
+    "_translate": "允许 <code>moveVertically</code> 在保留空白的文本块之间创建光标。",
+    "_note": ""
+  },
+  "Fix an issue where cursor style affected by decorations would 'stick' when moving to a similar but undecorated empty block.": {
+    "_translate": "修复了一个问题：当光标样式受装饰影响时，移动到相似但未装饰的空块中会出现“粘滞”现象。",
+    "_note": ""
+  },
+  "Fix a bug in the cell selection transaction extender that would make it create incorrect or even invalid selections when the transaction that triggered it also made document changes.": {
+    "_translate": "修复单元格选择事务扩展器中的一个错误，该错误会导致在触发它的事务同时修改文档时，创建不正确甚至无效的选区。",
+    "_note": ""
+  },
+  "Fix a regression that left in-editor widgets editable when they shouldn't be.": {
+    "_translate": "修复一个回归问题，该问题导致本不应可编辑的编辑器内组件处于可编辑状态。",
+    "_note": ""
+  },
+  "Fix broken handling of PointSet chunks, leading to incorrect iteration and set building in some circumstances.": {
+    "_translate": "修复了 `<code>PointSet</code>` 块的处理错误，该错误在某些情况下会导致迭代和集合构建不正确。",
+    "_note": ""
+  },
+  "Fix a bug in RangeSet.compareRanges that could cause it to ignore ranges right after a chunk that both sets share.": {
+    "_translate": "修复 <code>RangeSet.compareRanges</code> 中的一个错误，该错误可能导致其忽略两个集合共有的块之后的范围。",
+    "_note": ""
+  },
+  "Make selections convering empty tables visible.": {
+    "_translate": "使覆盖空表格的选择可见。",
+    "_note": ""
+  },
+  "Fix an issue where ChangeSet.transform could fail to create converging changes when manipulating set-valued marks in overlapping changes.": {
+    "_translate": "修复了一个问题，该问题导致在重叠变更中操作集合值标记时，<code>ChangeSet.transform</code> 可能无法生成收敛的变更。",
+    "_note": ""
+  },
+  "Automatically close isolating plots when parsing clipboard input.": {
+    "_translate": "解析剪贴板输入时自动关闭隔离图。",
+    "_note": ""
+  },
+  "Make sure the content element is at least as big as the scroller, so that clicking inside of that lands on the content.": {
+    "_translate": "请确保内容元素的尺寸至少与滚动器一样大，以便点击该区域时能准确落在内容上。",
+    "_note": ""
+  },
+  "Make deleteEmptyPlot avoid trying to delete a block that is needed to fulfill schema constraints.": {
+    "_translate": "使 <code>deleteEmptyPlot</code> 避免尝试删除为满足架构约束所需的块。",
+    "_note": ""
+  },
+  "Don't treat lifting a block out from the start of its parent a split of the parent.": {
+    "_translate": "不要将把块从其父元素的起始位置移出视为对父元素的拆分。",
+    "_note": ""
+  },
+  "Properly bind moveByWord to Alt-ArrowLeft/Right on MacOS, rather than using Cmd.": {
+    "_translate": "在 MacOS 上，将 <code>moveByWord</code> 正确绑定到 Alt-左/右箭头，而不是使用 Cmd。",
+    "_note": ""
+  },
+  "Fix an issue where child list corrections weren't notified of joined child nodes, and in some cases wouldn't run when there were content corrections active.": {
+    "_translate": "修复了一个问题：子列表更正未收到已加入子节点的通知，并且在某些情况下，当存在内容更正时不会运行。",
+    "_note": ""
+  },
+  "Make it harder to accidentally break up a parent node with a fitted change.": {
+    "_translate": "使通过适配变更意外拆分父节点变得更加困难。",
+    "_note": ""
+  },
+  "Fix an issue in parsing links that could add browser-dependent noise to the link in some situations.": {
+    "_translate": "修复了一个解析链接时的问题，该问题在某些情况下可能会向链接中添加依赖于浏览器的噪声。",
+    "_note": ""
+  },
+  "Fix a bug that caused the html and text argument to pasteHandler to be flipped.": {
+    "_translate": "修复了一个导致 `pasteHandler` 的 `html` 和 `text` 参数被颠倒的 bug。",
+    "_note": ""
+  },
+  "Strip body/html/head tags (and their surrounding whitespace) from pasted HTML before parsing it.": {
+    "_translate": "在解析之前，从粘贴的 HTML 中移除 body、html 和 head 标签（及其周围的空白字符）。",
+    "_note": ""
+  },
+  "Properly make markAllowed return false for non-spanning marks on text nodes.": {
+    "_translate": "确保对于文本节点上的非跨行标记，`markAllowed` 正确返回 false。",
+    "_note": ""
+  },
+  "Avoid recreating a CSP policy on every paste.": {
+    "_translate": "避免在每次粘贴时重新创建 CSP 策略。",
+    "_note": ""
+  },
+  "Fix a crash when pasting with a CSP active that didn't allow duplicat policy names.": {
+    "_translate": "修复了在存在不允许重复策略名称的 CSP 时粘贴导致的崩溃问题。",
+    "_note": ""
+  },
+  "Make sure composing mark removal with overwriting of the mark actually removes it.": {
+    "_translate": "确保在覆盖标记时，组合标记的移除操作确实将其删除。",
+    "_note": ""
+  },
+  "Fix a crash in table shape corrections when a cell is entirely covered by others.": {
+    "_translate": "修复当单元格被其他单元格完全覆盖时，表格形状校正中的崩溃问题。",
+    "_note": ""
+  },
+  "Fix a crash when there were decorations inside an atomic plot.": {
+    "_translate": "修复了原子图表内存在装饰时导致的崩溃问题。",
+    "_note": ""
+  },
+  "Avoid a crash in cell selection drawing by making sure the selection ranges are sorted.": {
+    "_translate": "通过确保选择范围已排序，避免在单元格选择绘制时发生崩溃。",
+    "_note": ""
+  },
+  "Fix a problem where mergeCells would drop content of cells starting with an empty plot.": {
+    "_translate": "修复了一个问题，该问题会导致从空图表开始的单元格在调用 <code>mergeCells</code> 时丢失内容。",
+    "_note": ""
+  },
+  "Fix an issue where plugins added to an existing editor wouldn't have their connect method called.": {
+    "_translate": "修复了一个问题，该问题导致添加到现有编辑器中的插件无法调用其 <code>connect</code> 方法。",
+    "_note": ""
+  },
+  "Make sure table manipulation commands respect readOnly.": {
+    "_translate": "确保表格操作命令遵守 <code>readOnly</code>。",
+    "_note": ""
+  },
+  "Make sure pastes in a read-only editor have no effect.": {
+    "_translate": "确保在只读编辑器中粘贴操作无效。",
+    "_note": ""
+  },
+  "Fix a bug causing posAtCoords between nodes in a vertically-laid-out parent to always return a side of 1.": {
+    "_translate": "修复一个导致在垂直布局的父节点中，节点间的 <code>posAtCoords</code> 始终返回侧边值为 1 的 bug。",
+    "_note": ""
+  },
+  "Fix a crash in transformUpdate when applying corrections.": {
+    "_translate": "修复在应用修正时 <code>transformUpdate</code> 中的崩溃问题。",
+    "_note": ""
+  },
+  "Don't preverse marks from the block before when joining backward onto an empty block.": {
+    "_translate": "向后合并到空块时，不要保留前一个块的标记。",
+    "_note": ""
+  },
+  "Fix a bug where ChangeSet.empty would return true for a change that changed a mark across the whole document.": {
+    "_translate": "修复了一个 bug，该 bug 会导致当某个标记在整个文档范围内发生变化时，<code>ChangeSet.empty</code> 错误地返回 true。",
+    "_note": ""
+  },
+  "Make typing over content preserve the marks of the original content.": {
+    "_translate": "在内容上打字时保留原始内容的标记。",
+    "_note": ""
+  },
+  "Avoid a crash caused by trying to preserve the composition when its context has been replaced by other content.": {
+    "_translate": "避免因在上下文被其他内容替换后仍尝试保留组合而导致崩溃。",
+    "_note": ""
+  },
+  "Make sure the selection is a cursor in an inline context when composition starts.": {
+    "_translate": "确保在组合开始时，选择是一个处于内联上下文中的光标。",
+    "_note": ""
+  },
+  "Fix a mistake in RangeSet.modify that would make it recurse endlessly when called on a set with overlapping ranges.": {
+    "_translate": "修复 <code>RangeSet.modify</code> 中的一个错误，该错误会导致在包含重叠范围的集合上调用时陷入无限递归。",
+    "_note": ""
+  },
+  "Make sure transposeChars keeps the marks on the character it moves.": {
+    "_translate": "请确保 <code>transposeChars</code> 在移动字符时保留其上的标记。",
+    "_note": ""
+  },
+  "Fix a bug in TextblockMap.toIndex that would cause it to return incorrect indices for positions between atom leaf nodes.": {
+    "_translate": "修复了 `TextblockMap.toIndex` 中的一个错误，该错误会导致在原子叶节点之间的位置返回不正确的索引。",
+    "_note": ""
+  },
+  "Make InputRule.textblockType preserve marks when it can.": {
+    "_translate": "使 <code>InputRule.textblockType</code> 在可能时保留标记。",
+    "_note": ""
+  },
+  "Make sure input rules with a string apply option preserve the marks of the original text.": {
+    "_translate": "确保带有字符串 <code>apply</code> 选项的输入规则保留原始文本的标记。",
+    "_note": ""
+  },
+  "Avoid hiding the cursor when the editor doesn't have focus, so that nested fields don't lose their cursor.": {
+    "_translate": "当编辑器未获得焦点时，避免隐藏光标，以防止嵌套字段丢失光标。",
+    "_note": ""
+  },
+  "Fix a crash in cursor-drawing that occurs when the document contains hidden content.": {
+    "_translate": "修复文档包含隐藏内容时发生的光标绘制崩溃问题。",
+    "_note": ""
+  },
+  "Fix a bug in moveByUnit causing it to refuse to select nodes when in an isolating parent node.": {
+    "_translate": "修复了 `moveByUnit` 中的一个 bug，该 bug 导致在隔离父节点中时无法选择节点。",
+    "_note": ""
+  },
+  "Fix an issue where cursor barriers were ignored when moving out of a block with moveVertically.": {
+    "_translate": "修复了一个在使用 <code>moveVertically</code> 移出块时忽略光标屏障的问题。",
+    "_note": ""
+  },
+  "Fix an issue that could cause an infinite loop when querying posAtCoords on text content that takes up no space on the screen.": {
+    "_translate": "修复了一个可能导致在查询不占用屏幕空间的文本内容的 <code>posAtCoords</code> 时出现无限循环的问题。",
+    "_note": ""
+  },
+  "Fix an issue in table cell pasting where splitting cells with a row span could corrupt the table.": {
+    "_translate": "修复了在粘贴表格单元格时，拆分具有行跨度的单元格可能导致表格损坏的问题。",
+    "_note": ""
+  },
+  "Fix an issue where table corrections failed to properly fix cells that overlapped with others in multiple rows.": {
+    "_translate": "修复了一个问题，该问题导致表格更正无法正确修复在多行中与其他单元格重叠的单元格。",
+    "_note": ""
+  },
+  "Make sure GardSelection.skipWord properly uses a segmenter to determine word extent.": {
+    "_translate": "确保 <code>GardSelection.skipWord</code> 正确使用分词器来确定单词范围。",
+    "_note": ""
+  },
+  "Fix an issue where attributes with the empty string as value were treated as not present when matching attributes in the DOM parser.": {
+    "_translate": "修复了 DOM 解析器在匹配属性时，将值为空字符串的属性视为不存在的问题。",
+    "_note": ""
+  },
+  "Fix some issues with table correction in cases where rows below the first add width.": {
+    "_translate": "修复在首行之下的行增加宽度时，表格校正出现的一些问题。",
+    "_note": ""
+  },
+  "Fix a bug in TableMap.cellAt that caused it to return a bogus number instead of null when a cell is missing.": {
+    "_translate": "修复了 <code>TableMap.cellAt</code> 中的一个错误，该错误导致在单元格缺失时返回一个无效数字而非 null。",
+    "_note": ""
+  },
+  "Fix broken handling of scrolling things below panels into view.": {
+    "_translate": "修复将面板下方内容滚动至可视区域时的处理错误。",
+    "_note": ""
+  },
+  "There's now also a createOnAsterisk input rule included in the bulletList schema extension.": {
+    "_translate": "现在，<code>bulletList</code> 架构扩展中还包含了一个 <code>createOnAsterisk</code> 输入规则。",
+    "_note": ""
+  },
+  "GardSelection now has a replaceWith method that helps create a change set for a selection replacement.": {
+    "_translate": "<code>GardSelection</code> 现在拥有一个 <code>replaceWith</code> 方法，可帮助为选择替换创建变更集。",
+    "_note": ""
+  },
+  "parse.Options.isOpen now gets passed the current plot tag.": {
+    "_translate": "<code>parse.Options.isOpen</code> 现在会接收当前的 plot 标签。",
+    "_note": ""
+  },
+  "Pos.Node now has posBefore and posAfter getter to get position objects near the node.": {
+    "_translate": "<code>Pos.Node</code> 现在拥有 <code>posBefore</code> 和 <code>posAfter</code> 获取器，用于获取节点附近的位置对象。",
+    "_note": ""
+  },
+  "Pos.Node and Pos.Plot now support tag, type, and content shorthands to get at properties of their target node.": {
+    "_translate": "<code>Pos.Node</code> 和 <code>Pos.Plot</code> 现在支持 <code>tag</code>、<code>type</code> 和 <code>content</code> 简写，以获取其目标节点的属性。",
+    "_note": ""
+  },
+  "Pos.Plot now has posAtStart and posAtEnd getter producing positions at the start/end of the plot.": {
+    "_translate": "<code>Pos.Plot</code> 现在拥有 <code>posAtStart</code> 和 <code>posAtEnd</code> 获取器，用于生成图表起始/结束位置。",
+    "_note": ""
+  },
+  "Wordgard.paste now takes a plain argument to control whether to prefer plain-text paste is preferred, rather than looking at the state of the shift key.": {
+    "_translate": "<code>Wordgard.paste</code> 现在接受一个 <code>plain</code> 参数，用于控制是否优先使用纯文本粘贴，而不是根据 Shift 键的状态来判断。",
+    "_note": ""
+  },
+  "GardState.parseRule now allows you to configure the set of parse rules used by the editor (available under GardState.parseRules).": {
+    "_translate": "<code>GardState.parseRule</code> 现在允许您配置编辑器使用的解析规则集（可在 <code>GardState.parseRules</code> 下访问）。",
+    "_note": ""
+  },
+  "Menu item objects now have a configure method to create a similar item with some of the options overwritten.": {
+    "_translate": "菜单项对象现在拥有一个 <code>configure</code> 方法，用于创建一个相似的项目，其中部分选项被覆盖。",
+    "_note": ""
+  },
+  "The newly exported createTextblock command helper function makes sure there is a textblock around the selection.": {
+    "_translate": "新导出的 <code>createTextblock</code> 命令辅助函数确保选区周围存在一个文本块。",
+    "_note": ""
+  },
+  "The new GardState.groupAt function finds the word or group of space or non-word/non-space characters at a given position.": {
+    "_translate": "新的 <code>GardState.groupAt</code> 函数用于查找给定位置处的单词，或空格字符组，或非单词/非空格字符组。",
+    "_note": ""
   }
 }

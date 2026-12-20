@@ -2443,7 +2443,7 @@ return!i.changes.empty&&(e(t.update(i,{scrollIntoView:!0,userEvent:"move.charact
 class oc{constructor(t,e,i,n,s,r,o,a,l,h=0,c){this.p=t,this.stack=e,this.state=i,this.reducePos=n,this.pos=s,this.score=r,this.buffer=o,this.bufferBase=a,this.curContext=l,this.lookAhead=h,this.parent=c}toString(){return`[${this.stack.filter((t,e)=>e%3==0).concat(this.state)}]@${this.pos}${this.score?"!"+this.score:""}`}static start(t,e,i=0){let n=t.parser.context
 return new oc(t,[],e,i,i,0,[],0,n?new ac(n,n.start):null,0,null)}get context(){return this.curContext?this.curContext.context:null}pushState(t,e){this.stack.push(this.state,e,this.bufferBase+this.buffer.length),this.state=t}reduce(t){var e
 let i=t>>19,n=65535&t,{parser:s}=this.p,r=this.reducePos<this.pos-25&&this.setLookAhead(this.pos),o=s.dynamicPrecedence(n)
-if(o&&(this.score+=o),0==i)return n<s.minRepeatTerm&&this.reducePos<this.pos&&(this.reducePos=this.pos),this.pushState(s.getGoto(this.state,n,!0),this.reducePos),n<s.minRepeatTerm&&this.storeNode(n,this.reducePos,this.reducePos,r?8:4,!0),void this.reduceContext(n,this.reducePos)
+if(o&&(this.score+=o),0==i)return n<s.minRepeatTerm&&this.reducePos<this.pos&&(this.reducePos=this.pos),this.reduceContext(n,this.reducePos),this.pushState(s.getGoto(this.state,n,!0),this.reducePos),void(n<s.minRepeatTerm&&this.storeNode(n,this.reducePos,this.reducePos,r?8:4,!0))
 let a=this.stack.length-3*(i-1)-(262144&t?6:0),l=a?this.stack[a-2]:this.p.ranges[0].from
 n<s.minRepeatTerm&&l==this.reducePos&&this.reducePos<this.pos&&(this.reducePos=this.pos)
 let h=this.reducePos-l
@@ -2463,7 +2463,7 @@ else if(262144&t)this.pos=n,this.shiftContext(e,i),e<=this.p.parser.maxNode&&thi
 else{let s=t,{parser:r}=this.p
 this.pos=n
 let o=r.stateFlag(s,1)
-!o&&(n>i||e<=r.maxNode)&&(this.reducePos=n),this.pushState(s,o?i:Math.min(i,this.reducePos)),this.shiftContext(e,i),e<=r.maxNode&&this.buffer.push(e,i,n,4)}}apply(t,e,i,n){65536&t?this.reduce(t):this.shift(t,e,i,n)}useNode(t,e,i){let n=this.p.reused.length-1;(n<0||this.p.reused[n]!=t)&&(this.p.reused.push(t),n++)
+!o&&(n>i||e<=r.maxNode)&&(this.reducePos=n),this.shiftContext(e,i),this.pushState(s,o?i:Math.min(i,this.reducePos)),e<=r.maxNode&&this.buffer.push(e,i,n,4)}}apply(t,e,i,n){65536&t?this.reduce(t):this.shift(t,e,i,n)}useNode(t,e,i){let n=this.p.reused.length-1;(n<0||this.p.reused[n]!=t)&&(this.p.reused.push(t),n++)
 let s=this.reducePos=this.pos=i+t.length
 this.pushState(e,i),this.buffer.push(n,i,s,-1),this.curContext&&this.updateContext(this.curContext.tracker.reuse(this.curContext.context,t,this,this.p.stream,this.pos-t.length))}split(){let t=this,e=t.buffer.length
 for(e&&0==t.buffer[e-4]&&(e-=4);e>0&&t.buffer[e-2]>t.reducePos;)e-=4
@@ -2677,7 +2677,8 @@ let r=Object.assign(Object.assign({},i),{external:s.to})
 return e.specializers[n]=Mc(r),r})),t.contextTracker&&(e.context=t.contextTracker),t.dialect&&(e.dialect=this.parseDialect(t.dialect)),null!=t.strict&&(e.strict=t.strict),t.wrap&&(e.wrappers=e.wrappers.concat(t.wrap)),null!=t.bufferLength&&(e.bufferLength=t.bufferLength),e}hasWrappers(){return this.wrappers.length>0}getName(t){return this.termNames?this.termNames[t]:String(t<=this.maxNode&&this.nodeSet.types[t].name||t)}get eofTerm(){return this.maxNode+1}get topNode(){return this.nodeSet.types[this.top[1]]}dynamicPrecedence(t){let e=this.dynamicPrecedences
 return null==e?0:e[t]||0}parseDialect(t){let e=Object.keys(this.dialects),i=e.map(()=>!1)
 if(t)for(let n of t.split(" ")){let t=e.indexOf(n)
-t>=0&&(i[t]=!0)}let n=null
+if(t<0)throw new Error(`Undefined dialect ${n} specified`)
+i[t]=!0}let n=null
 for(let t=0;t<e.length;t++)if(!i[t])for(let i,s=this.dialects[e[t]];65535!=(i=this.data[s++]);)(n||(n=new Uint8Array(this.maxTerm+1)))[i]=1
 return new Pc(t,i,n)}static deserialize(t){return new Ac(t)}}function Rc(t,e){return t[e]|t[e+1]<<16}function Mc(t){if(t.external){let e=t.extend?1:0
 return(i,n)=>t.external(i,n)<<1|e}return t.get}const Cc=[9,10,11,12,13,32,133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288],Tc=new class{constructor(t){this.start=t.start,this.shift=Xc(t.shift),this.reduce=Xc(t.reduce),this.reuse=Xc(t.reuse),this.hash=t.hash||(()=>0),this.strict=!1!==t.strict}}({start:!1,shift:(t,e)=>5==e||6==e||321==e?t:322==e,strict:!1}),jc=new gc((t,e)=>{let{next:i}=t;(125==i||-1==i||e.context)&&t.acceptToken(319)},{contextual:!0,fallback:!0}),_c=new gc((t,e)=>{let i,{next:n}=t

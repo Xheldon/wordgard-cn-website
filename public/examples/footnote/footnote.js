@@ -5,6 +5,7 @@ import {Plot} from "wordgard/doc"
 const Footnote = Plot.define("Footnote", {
   inline: true,
   inlineContent: true,
+  isolating: true,
   shape: {element: "footnote"},
   selectable: true
 })

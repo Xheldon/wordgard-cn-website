@@ -3,7 +3,7 @@ import { Attributes, Elt, Node, Mark, Pos, Leaf, parse, Slice, Plot, serialize, 
 import { StyleModule } from 'style-mod';
 import { findClusterBreak } from '@marijn/find-cluster-break';
 import { findAbove, PointSet, RangeSet } from 'wordgard/set';
-import { enter, insertLineBreak, selectAll, undo, redo, killToLineEnd, yankKilled, transposeChars, Command, deleteUnit, deleteWord, deleteToLineEnd, moveByUnit, moveByLine, moveByWord, moveToLineSide, moveToDocSide, moveByPage, moveToTextblockSide, setAlignment, toggleUnderline, toggleEmphasis, toggleStrong, deleteLine, insertText, setDirection, deleteSelection, Menu, findWrappable, wrapBlockRange, autoJoinBlocks } from 'wordgard/command';
+import { enter, insertLineBreak, selectAll, undo, redo, killToLineEnd, yankKilled, transposeChars, Command, deleteUnit, deleteWord, deleteToLineEnd, moveByUnit, moveByLine, moveByWord, moveToLineSide, moveToDocSide, moveByPage, moveToTextblockSide, setAlignment, toggleUnderline, toggleEmphasis, toggleStrong, deleteLine, insertText, setDirection, deleteSelection, createTextblock, Menu, findWrappable, wrapBlockRange, autoJoinBlocks } from 'wordgard/command';
 import { phrases, PhraseSet } from 'wordgard/phrases';
 import cr from 'crelt';
 import { history } from 'wordgard/history';
@@ -60,8 +60,8 @@ function addSection(sections, len, ins) {
 }
 function separateChange(changes, fromB, toB) {
     let result = [];
-    let lenI = 0, dLen = 0;
-    for (let posB = 0, done = false, i = 0; i < changes.length;) {
+    let lenI = -1, dLen = 0;
+    for (let posB = 0, i = 0; i < changes.length;) {
         let len = changes[i++], ins = changes[i++], endB = posB + (ins < 0 ? len : ins);
         if (fromB >= endB || toB <= posB) {
             result.push(len, ins);
@@ -74,17 +74,19 @@ function separateChange(changes, fromB, toB) {
             }
             if (posB < fromB)
                 result.push(fromB - posB, ins);
-            if (!done) {
+            if (lenI < 0) {
                 lenI = result.length;
                 result.push(0, toB - fromB);
-                done = true;
             }
             if (endB > toB)
                 result.push(endB - toB, ins);
         }
         posB = endB;
     }
-    result[lenI] = (toB - fromB) + dLen;
+    if (lenI < 0)
+        result.push(0, toB - fromB);
+    else
+        result[lenI] = (toB - fromB) + dLen;
     return result;
 }
 function isEmpty(changes) {
@@ -1904,9 +1906,7 @@ class TextTile extends Tile {
             for (let i = 0; i < this.length;) {
                 let end = findClusterBreak(this.text, i);
                 let rect = singleRect(textRange(this.dom, i, end), 1, true);
-                if (rect.top == rect.bottom)
-                    continue;
-                if (add(rect, i))
+                if (rect.top != rect.bottom && add(rect, i))
                     break;
                 i = end;
             }
@@ -2798,8 +2798,10 @@ function writeClipboard(state, slice, data) {
             dom.appendChild(wrapper);
         }
     }
-    if (dom.firstChild && isElt(dom.firstChild))
-        dom.firstChild.setAttribute("wg-content", "true");
+    let tagElt = dom.firstChild;
+    if (!tagElt || !isElt(tagElt))
+        tagElt = dom.insertBefore(document.createElement("span"), dom.firstChild);
+    tagElt.setAttribute("wg-content", "true");
     let wrap = doc.createElement("div");
     wrap.appendChild(dom);
     let html = wrap.innerHTML;
@@ -2837,6 +2839,8 @@ function readClipboard(state, html, text, targetContext, plain) {
         if (browser.webkit)
             restoreReplacedSpaces(dom);
         let fromWordgard = dom.querySelector("[wg-content=true]");
+        if (fromWordgard && fromWordgard.tagName == "SPAN" && !fromWordgard.firstChild)
+            fromWordgard.remove();
         slice = parse.slice(state.schema, dom, {
             collapseWhiteSpace: !fromWordgard,
             isOpen: fromWordgard ? isOpen : (e, tag) => tag.type.isolating ? "" : "start end",
@@ -2876,6 +2880,7 @@ function readClipboardText(state, text, context, plain) {
     return Slice.of(content);
 }
 const wrapMap = {
+    __proto__: null,
     thead: ["table"],
     tbody: ["table"],
     tfoot: ["table"],
@@ -2958,6 +2963,9 @@ const baseStyles = /*@__PURE__*/buildTheme("." + styleID, {
         },
         "& > wg-scroller > wg-cursor-layer wg-cursor": {
             display: "block"
+        },
+        "& > wg-scroller > wg-content": {
+            caretColor: "transparent"
         }
     },
     "&light": {
@@ -2984,8 +2992,7 @@ const baseStyles = /*@__PURE__*/buildTheme("." + styleID, {
         overflowWrap: "anywhere",
         wordBreak: "break-word",        boxSizing: "border-box",
         padding: "4px 12px",
-        outline: "none",
-        caretColor: "transparent",
+        outline: "none"
     },
     "wg-cursor-layer": {
         display: "block",
@@ -3187,7 +3194,8 @@ function rangeForClick(wg, pos, type) {
     }
     if (type == 1) {        return GardSelection.near(wg.state, pos.pos, pos.side, pos.side);
     }
-    else if (type == 2) {        return wg.state.wordAt(pos.pos, pos.side) || GardSelection.near(wg.state, pos.pos, pos.side);
+    else if (type == 2) {        let group = wg.state.groupAt(pos.pos, 0);
+        return group ? GardSelection.undirectionalRange(group.from, group.to) : GardSelection.near(wg.state, pos.pos, pos.side);
     }
     else {        let cx = wg.state.doc.resolve(pos.pos), block = cx.textblockParent;
         if (block)
@@ -3212,7 +3220,7 @@ function moveVertically(wg, start, forward, distance = 0, selectNode = false) {
             if (forward ? y < rect.top : y > rect.bottom)
                 y = forward ? rect.top : rect.bottom;
             while (forward ? rect.bottom >= y : rect.top <= y) {
-                let found = blockTile.posAtCoords(wg.state, x, y);
+                let found = blockTile.posAtCoords(wg.viewState.flushedState, x, y);
                 if (!found.vertOutside && found.pos != start.head)
                     return GardSelection.cursor(found.pos, found.side, goalColumn);
                 y += forward ? Y_STEP : -Y_STEP;
@@ -3221,32 +3229,26 @@ function moveVertically(wg, start, forward, distance = 0, selectNode = false) {
                 return null;
             scan = forward ? block.after - 1 : block.before + 1;
         }
-        let nextCursor = GardSelection.cursor(scan).nextNormalCursor(wg.state, forward);
-        if (!nextCursor)
+        let nextTarget = findTargetVertically(wg, scan, forward, x, goalColumn, selectNode);
+        if (nextTarget == null)
             return null;
-        let nextNode = findTargetVertically(wg, scan, forward, x, selectNode);
-        if (!nextNode || ((forward ? nextCursor.head <= nextNode.before : nextCursor.head >= nextNode.after) &&
-            wg.state.doc.resolve(nextCursor.head).depth < nextNode.depth)) {
-            let coords = wg.coordsAtPos(nextCursor.head, nextCursor.headSide);
-            if (forward ? coords.bottom >= startY : coords.top <= startY)
-                return GardSelection.cursor(nextCursor.head, nextCursor.headSide, goalColumn);
-            if (!nextNode)
-                return null;
-        }
-        if (nextNode instanceof Pos.Plot) {
-            scan = forward ? nextNode.start : nextNode.end;
+        if (typeof nextTarget == "number") {
+            scan = nextTarget;
         }
         else {
-            let coords = wg.coordsForElement(nextNode.before);
-            if (forward ? coords.bottom > y : coords.top < y)
-                return GardSelection.node(nextNode.before, nextNode.node, goalColumn);
-            scan = forward ? nextNode.after : nextNode.before;
+            let coords = nextTarget instanceof GardSelection.Node ? wg.coordsForElement(nextTarget.from) : wg.coordsAtPos(nextTarget.head);
+            if (coords && (forward ? coords.top >= startY : coords.bottom <= startY))
+                return nextTarget;
+            scan = nextTarget.to;
         }
     }
 }
-function findTargetVertically(wg, from, forward, x, allowNode) {
+function findTargetVertically(wg, from, forward, x, goal, allowNode) {
     let { parent, index, pos } = wg.state.doc.resolve(from), entering = false;
+    let nextNormal = GardSelection.cursor(from).nextNormalCursor(wg.state, forward);
     for (;;) {
+        if (nextNormal && nextNormal.head == pos)
+            return GardSelection.cursor(nextNormal.head, nextNormal.headSide, goal);
         if ((forward ? index == parent.content.length : !index) ||
             parent.type.orientation == "row" && !entering) {
             if (!parent.parent)
@@ -3261,7 +3263,7 @@ function findTargetVertically(wg, from, forward, x, allowNode) {
             let nextPos = pos - (forward ? 0 : next.length);
             if (next.isLeaf || wg.state.isAtom(next.type)) {
                 if (allowNode && next.type.isSelectable && wg.state.isAtom(next.type))
-                    return Pos.Node.create(parent, next, nextPos, index - (forward ? 0 : 1));
+                    return GardSelection.Node.create(nextPos, next, goal);
                 index += forward ? 1 : -1;
                 pos += (forward ? 1 : -1) * next.length;
                 continue;
@@ -3287,7 +3289,7 @@ function findTargetVertically(wg, from, forward, x, allowNode) {
                 entering = true;
             }
             else if (next.isTextblock) {
-                return node;
+                return forward ? node.start : node.end;
             }
             else {
                 parent = node;
@@ -4138,6 +4140,8 @@ class InputState {
             return null;
         let value = comp.target.nodeValue;
         let fromB = this.posAtDOM(comp.target, 0, 1), toB = fromB + value.length;
+        if (toB > wg.state.doc.length || wg.state.doc.textContent({ from: fromB, to: toB }) != value)
+            return null;
         let disrupted = false;
         this.domMapping.iterChanges((fA, tA, fB, tB) => {
             if (fB < toB && tB > fromB)
@@ -4247,7 +4251,12 @@ function doPaste(wg, html, text, targetRange, event, plain) {
     if (slice) {
         wg.dispatch({
             changes: { from, to, fit: slice },
-            selection: targetRange ? undefined : (cx, changes) => GardSelection.near(cx, changes.mapPos(to, 1), -1),
+            selection: targetRange ? undefined : (cx, changes) => {
+                let end = -1;
+                changes.iterChangedRanges((fromA, toA, fromB, toB) => { if (end < 0)
+                    end = toB; });
+                return end < 0 ? null : GardSelection.near(cx, end, -1);
+            },
             userEvent: "input.paste",
             scrollIntoView: !targetRange
         });
@@ -4477,6 +4486,18 @@ function compositionEnd(wg) {
 }
 function compositionUpdate(wg, event) {
     if (!wg.inputState.composing) {
+        if (!wg.state.sel.from.parent.type.inlineContent || !wg.state.selection.empty) {
+            let fix = createTextblock(wg.state) || deleteSelection(wg.state);
+            if (fix) {
+                let tr = wg.state.update(fix);
+                if (wg.state.selection instanceof GardSelection.Text && wg.state.selection.marks)
+                    tr = wg.state.update({ ...fix, selection: {
+                            anchor: tr.newSelection.anchor, marks: wg.state.selection.marks
+                        } });
+                wg.dispatch(tr);
+                wg.flush();
+            }
+        }
         wg.inputState.composing = { changes: 0, target: null };
         let wrap = null;
         if (!event.data) {
@@ -4615,7 +4636,7 @@ const baseHandlers = {
         if (wg.state.facet(dropHandler).some(f => f(wg, event, dropPos, del, slice)))
             return true;
         let ins = { from: dropPos, fit: slice };
-        let changes = ChangeSet.create(wg.state.doc, del ? [del, ins] : ins);
+        let changes = ChangeSet.create(wg.state.doc, del ? { merge: [del, ins] } : ins);
         wg.focus();
         wg.dispatch({
             changes,
@@ -4956,9 +4977,9 @@ function getCursorInfo(wg, plugin, cont) {
             let { tile } = wg.docTile.resolve(pos, 1);
             if (tile instanceof TextTile) {
                 let rects = textRange(tile.dom, 0, tile.length).getClientRects();
-                foundNode = tile.dom;
                 for (let i = 0; i < rects.length; i++) {
                     foundRect = rects[i];
+                    foundNode = tile.dom;
                     if (vertOverlap(foundRect, rect))
                         break scan;
                 }
@@ -5174,7 +5195,7 @@ class Wordgard {
             rect = new DOMRect(left, top, Math.max(rect.right, other.right) - left, Math.max(rect.bottom, other.bottom) - top);
         }
         let margins = this.getScrollMargins();
-        let targetRect = new DOMRect(rect.left + margins.left, rect.top + margins.top, rect.width - margins.left - margins.right, rect.height - margins.top - margins.bottom);
+        let targetRect = new DOMRect(rect.left - margins.left, rect.top - margins.top, rect.width + margins.left + margins.right, rect.height + margins.top + margins.bottom);
         let { offsetWidth, offsetHeight } = this.scrollDOM;
         scrollRectIntoView(this.scrollDOM, targetRect, assoc, target.spec.x, target.spec.y, Math.max(Math.min(target.spec.xMargin, offsetWidth), -offsetWidth), Math.max(Math.min(target.spec.yMargin, offsetHeight), -offsetHeight), this.state.textLTR);
     }
@@ -5342,7 +5363,7 @@ class Wordgard {
         let elt = (this.root.elementFromPoint ? this.root : this.dom.ownerDocument)
             .elementFromPoint(coords.x, coords.y);
         let tile = (elt && this.docTile.nearest(elt)) || this.docTile;
-        let result = tile.posAtCoords(this.state, coords.x, coords.y);
+        let result = tile.posAtCoords(this.viewState.flushedState, coords.x, coords.y);
         for (let tr of this.viewState.pending)
             result = result.map(tr.changes);
         return result;
@@ -7589,7 +7610,7 @@ class InputRule {
                 if (!outer || !state.schema.canContain(outer.type, block.type))
                     return null;
                 return {
-                    changes: [{ from: from.pos - 1, to: to.pos, insert: [block] }],
+                    changes: [{ from: from.pos - 1, to: to.pos, insert: [state.schema.withMarksFrom(from.parent.tag, block)] }],
                     annotations: history.isolate.of(true)
                 };
             },
@@ -7614,10 +7635,13 @@ function ensureAnchor(regexp) {
     return new RegExp(needsAnchor ? "(?:" + regexp.source + ")$" : regexp.source, regexp.flags + (needsIndex ? "d" : ""));
 }
 function applyString(text) {
-    return (state, match) => ({
-        changes: { from: match[0].from.pos, to: match[0].to.pos, insert: text ? [Leaf.text(text)] : undefined },
-        annotations: history.isolate.of(true)
-    });
+    return (state, match) => {
+        let { from, to } = match[0];
+        return {
+            changes: { from: from.pos, to: to.pos, insert: text ? [Leaf.text(text, from.marks(to))] : undefined },
+            annotations: history.isolate.of(true)
+        };
+    };
 }
 function getGroupIndices(match) {
     if (match.indices)
