@@ -99,12 +99,18 @@ jobs:
           git checkout -b temp
           # Note: Workers 的 PR 预览需要显式配置；刷新页面时保留它。
           cp public/wrangler.jsonc "$RUNNER_TEMP/wordgard-wrangler.jsonc"
+          if [ -f public/robots.txt ]; then
+            cp public/robots.txt "$RUNNER_TEMP/wordgard-robots.txt"
+          fi
           rm -rf public
           mkdir -p public && cp -R wordgard/website/output/* public
           cp "$RUNNER_TEMP/wordgard-wrangler.jsonc" public/wrangler.jsonc
-          # Note: 上游 robots.txt 可能屏蔽 AI 爬虫，这里删除它，不让中文翻译站跟着屏蔽
-          # （Googlebot 未被屏蔽，不影响普通搜索收录）。
-          rm -f public/robots.txt
+          # Note: 覆盖上游自带的 robots.txt，保留中文站自定义的 robots.txt（允许常规搜索，屏蔽 Claude 爬虫）。
+          if [ -f "$RUNNER_TEMP/wordgard-robots.txt" ]; then
+            cp "$RUNNER_TEMP/wordgard-robots.txt" public/robots.txt
+          else
+            rm -f public/robots.txt
+          fi
           # Note: 仅当本次翻译无错误时才推进 last-commit.txt，出错则保持旧值以便下次重试
           if [ ! -s error.txt ]; then
             echo "$new_commit" > last-commit.txt
